@@ -52,6 +52,8 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
         load_language(settings().value("language", "tr"))
         theme.apply_theme(settings().value("theme", "light"))
         self.db = DatabaseManager()
+        self._busy = False
+        self._schema_pending = False
         self.signals = DbSignals(self.db, self)
         self.setAcceptDrops(True)
         self.resize(1280, 820)
@@ -118,6 +120,7 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
         self.sql_tab.export_result_requested.connect(self.export_query_result)
         self.er_tab.browse_requested.connect(self.browse_table)
         self.sql_tab.query_run.connect(self._on_query_run)
+        self.sql_tab.running_changed.connect(self._set_busy)
         self.sql_tab.favorite_requested.connect(self.save_favorite)
         self.history_dock.sql_requested.connect(self.open_sql_text)
         self.tabs.currentChanged.connect(self._on_tab_changed)
@@ -126,6 +129,9 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
     # ------------------------------------------------------------------ state
     def _refresh_schema(self) -> None:
         """Single entry point for every schema view (rule: one schema_changed signal)."""
+        if self._busy:  # the worker thread holds the connection: refresh when it is done
+            self._schema_pending = True
+            return
         self.structure_tab.refresh()
         self.schema_dock.refresh()
         self.browse_tab.refresh_tables()
@@ -148,14 +154,37 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
     def _update_state(self) -> None:
         is_open = self.db.is_open
         dirty = self.db.in_transaction
+        idle = not self._busy
         for action in self.db_actions:
-            action.setEnabled(is_open)
-        self.write_action.setEnabled(dirty)
-        self.revert_action.setEnabled(dirty)
+            action.setEnabled(is_open and idle)
+        for action in (self.new_action, self.open_action, self.import_sql_action,
+                       self.er_action):
+            action.setEnabled(idle)
+        self.recent_menu.setEnabled(idle and bool(self.recent_files()))
+        self.write_action.setEnabled(dirty and idle)
+        self.revert_action.setEnabled(dirty and idle)
         name = self.db.path.name if self.db.path else ""
         title = f"{APP_NAME} - {name}" if is_open else APP_NAME
         self.setWindowTitle(title + (" *" if dirty else ""))
         self.path_label.setText(str(self.db.path) if self.db.path else t("status.no_db"))
+
+    def _set_busy(self, busy: bool) -> None:
+        """Lock everything that touches the database while a background query runs."""
+        self._busy = busy
+        sql_index = self.tabs.indexOf(self.sql_tab)
+        for index in range(self.tabs.count()):
+            if index != sql_index:
+                self.tabs.setTabEnabled(index, not busy)
+        self.edit_cell_dock.widget().setEnabled(not busy)
+        self.setAcceptDrops(not busy)
+        if busy:
+            self.statusBar().showMessage(t("status.query_running"))
+        else:
+            self.statusBar().clearMessage()
+            if self._schema_pending:
+                self._schema_pending = False
+                self._refresh_schema()
+        self._update_state()
 
     def _on_query_run(self, sql: str) -> None:
         self.history_dock.add_query(sql, self.db.path.name if self.db.path else "")
@@ -351,6 +380,13 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
                                                   sqlite=self.db.sqlite_version()))
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        if self._busy:
+            answer = QMessageBox.question(self, APP_NAME, t("msg.query_running_close"))
+            if answer != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
+            self.sql_tab.wait_for_worker()
+            QApplication.processEvents()
         if self.sql_tab.has_unsaved_pages():
             answer = QMessageBox.question(self, APP_NAME, t("msg.unsaved_sql"))
             if answer != QMessageBox.StandardButton.Yes:

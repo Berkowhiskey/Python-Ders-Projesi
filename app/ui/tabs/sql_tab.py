@@ -4,17 +4,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
+from PySide6.QtCore import QElapsedTimer, Qt, QTimer, Signal
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QHBoxLayout,
+    QLabel,
     QMessageBox,
-    QPlainTextEdit,
+    QProgressBar,
     QPushButton,
-    QSplitter,
-    QTableView,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -26,46 +25,8 @@ from app.core.database import DatabaseManager
 from app.core.query import ScriptResult
 from app.core.utils import needs_no_transaction, split_sql_statements
 from app.ui.i18n import t
-from app.ui.models.query_result_model import QueryResultModel
-from app.ui.widgets.sql_editor import SqlEditor
-
-
-class SqlPage(QWidget):
-    """One SQL editor with its own result grid and messages."""
-
-    title_changed = Signal()
-
-    def __init__(self, number: int, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.number = number
-        self.path: Path | None = None
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        splitter = QSplitter(Qt.Orientation.Vertical)
-        self.editor = SqlEditor()
-        self.editor.document().modificationChanged.connect(lambda _m: self.title_changed.emit())
-        self.result_model = QueryResultModel(self)
-        self.result_view = QTableView()
-        self.result_view.setModel(self.result_model)
-        self.result_view.verticalHeader().setDefaultSectionSize(24)
-        self.messages = QPlainTextEdit()
-        self.messages.setReadOnly(True)
-        self.messages.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        self.messages.setMaximumHeight(140)
-        splitter.addWidget(self.editor)
-        splitter.addWidget(self.result_view)
-        splitter.addWidget(self.messages)
-        splitter.setSizes([260, 300, 100])
-        layout.addWidget(splitter)
-
-    def title(self) -> str:
-        """Tab caption (file name or 'SQL n'), with '*' when modified."""
-        name = self.path.name if self.path else f"SQL {self.number}"
-        return name + ("*" if self.editor.document().isModified() else "")
-
-    def is_modified(self) -> bool:
-        """True if there is unsaved, non-empty text."""
-        return self.editor.document().isModified() and bool(self.editor.toPlainText().strip())
+from app.ui.query_worker import QueryWorker
+from app.ui.tabs.sql_page import SqlPage
 
 
 class SqlTab(QWidget):
@@ -75,12 +36,20 @@ class SqlTab(QWidget):
     query_run = Signal(str)  # SQL text about to be executed (for the history)
     favorite_requested = Signal(str)
     export_result_requested = Signal(list, list)  # columns, rows
+    running_changed = Signal(bool)  # a background query started / finished
 
     def __init__(self, db: DatabaseManager, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._db = db
         self._counter = 0
         self._schema: tuple[dict[str, list[str]], set[str]] = ({}, set())
+        self._worker: QueryWorker | None = None
+        self._running_page: SqlPage | None = None
+        self._done_count = self._total_count = 0
+        self._clock = QElapsedTimer()
+        self._tick = QTimer(self)
+        self._tick.setInterval(100)
+        self._tick.timeout.connect(self._update_elapsed)
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
         self.run_button = QPushButton(t("sql.run_all"))
@@ -100,9 +69,21 @@ class SqlTab(QWidget):
         save_button.clicked.connect(lambda: self.save_current(save_as=False))
         save_as_button.clicked.connect(lambda: self.save_current(save_as=True))
         self.export_button.clicked.connect(self._on_export_clicked)
-        for button in (self.run_button, self.run_line_button, open_button, save_button,
-                       save_as_button, self.favorite_button):
+        self.stop_button = QPushButton("■ " + t("sql.stop"))
+        self.stop_button.setToolTip(t("sql.stop_tip"))
+        self.stop_button.setEnabled(False)
+        self.stop_button.clicked.connect(self.cancel)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 0)
+        self.progress.setMaximumWidth(90)
+        self.progress.setMaximumHeight(14)
+        self.progress.setVisible(False)
+        self.elapsed_label = QLabel()
+        for button in (self.run_button, self.run_line_button, self.stop_button, open_button,
+                       save_button, save_as_button, self.favorite_button):
             bar.addWidget(button)
+        bar.addWidget(self.progress)
+        bar.addWidget(self.elapsed_label)
         bar.addStretch()
         bar.addWidget(self.export_button)
         layout.addLayout(bar)
@@ -126,6 +107,10 @@ class SqlTab(QWidget):
                            ("Ctrl+Shift+T", self._on_open_clicked)):
             shortcut = QShortcut(QKeySequence(keys), self, slot)
             shortcut.setContext(context)
+        # Escape only while a query runs (otherwise it belongs to the completer popup)
+        self._stop_shortcut = QShortcut(QKeySequence("Escape"), self, self.cancel)
+        self._stop_shortcut.setContext(context)
+        self._stop_shortcut.setEnabled(False)
 
     # ------------------------------------------------------------------ pages
     def current_page(self) -> SqlPage:
@@ -158,6 +143,9 @@ class SqlTab(QWidget):
 
     def _on_tab_close_requested(self, index: int) -> None:
         page = self.tabs.widget(index)
+        if page is self._running_page:
+            QMessageBox.information(self, t("app.name"), t("sql.busy_close"))
+            return
         if page.is_modified():
             answer = QMessageBox.question(
                 self, t("sql.close_tab"), t("sql.confirm_close_tab", name=page.title()),
@@ -259,10 +247,25 @@ class SqlTab(QWidget):
         self._run(page, text, line - 1)
 
     def run_sql(self, sql: str) -> ScriptResult | None:
-        """Execute SQL in the current page (used by the smoke test)."""
-        return self._run(self.current_page(), sql, 0)
+        """Execute SQL in the current page synchronously (smoke test, scripts)."""
+        return self._run(self.current_page(), sql, 0, background=False)
 
-    def _run(self, page: SqlPage, sql: str, line_offset: int) -> ScriptResult | None:
+    def is_running(self) -> bool:
+        """True while a background query is executing."""
+        return self._worker is not None
+
+    def cancel(self) -> None:
+        """Stop the running query (Stop button / Escape)."""
+        if self._worker is not None:
+            self._worker.cancel()
+            self.stop_button.setEnabled(False)
+            if self._running_page is not None:
+                self._running_page.messages.setPlainText(t("sql.cancelling"))
+
+    def _run(self, page: SqlPage, sql: str, line_offset: int,
+             background: bool = True) -> ScriptResult | None:
+        if self._worker is not None:
+            return None
         if not self._db.is_open:
             QMessageBox.information(self, t("app.name"), t("msg.no_database"))
             return None
@@ -282,6 +285,9 @@ class SqlTab(QWidget):
                 self._db.commit()
         page.editor.set_error_line(None)
         self.query_run.emit(sql)
+        if background:
+            self._start_worker(page, sql, line_offset, len(statements))
+            return None
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             result = query.execute_script(self._db, sql, line_offset=line_offset)
@@ -290,6 +296,61 @@ class SqlTab(QWidget):
         self._show_result(page, result)
         self.executed.emit(result)
         return result
+
+    # ------------------------------------------------------------------ background
+    def _start_worker(self, page: SqlPage, sql: str, line_offset: int, count: int) -> None:
+        worker = QueryWorker(self._db, sql, line_offset)
+        self._worker, self._running_page = worker, page
+        self._done_count, self._total_count = 0, count
+        worker.statement_done.connect(self._on_statement_done)
+        worker.script_done.connect(self._on_script_done)
+        worker.finished.connect(worker.deleteLater)
+        self._set_running(True)
+        page.messages.setPlainText(t("sql.running"))
+        worker.start()
+
+    def _set_running(self, running: bool) -> None:
+        for button in (self.run_button, self.run_line_button):
+            button.setEnabled(not running)
+        self.stop_button.setEnabled(running)
+        self._stop_shortcut.setEnabled(running)
+        self.progress.setVisible(running)
+        if running:
+            self._clock.start()
+            self._tick.start()
+            self._update_elapsed()
+        else:
+            self._tick.stop()
+        self.running_changed.emit(running)
+
+    def _update_elapsed(self) -> None:
+        seconds = self._clock.elapsed() / 1000
+        self.elapsed_label.setText(t("sql.elapsed", s=f"{seconds:.1f}",
+                                     done=self._done_count, total=self._total_count))
+
+    def _on_statement_done(self, _result) -> None:
+        self._done_count += 1
+        self._update_elapsed()
+
+    def _on_script_done(self, result: ScriptResult) -> None:
+        page, worker = self._running_page, self._worker
+        cancelled = worker is not None and worker.cancel_requested
+        self._worker, self._running_page = None, None
+        self._set_running(False)
+        self.elapsed_label.setText(t("sql.finished_in", s=f"{result.elapsed_ms / 1000:.2f}"))
+        if page is not None and self.tabs.indexOf(page) >= 0:
+            self._show_result(page, result)
+            if cancelled and result.error is not None:
+                page.editor.set_error_line(None)  # a cancel is not an error in the SQL
+                page.messages.appendPlainText(t("sql.msg_cancelled"))
+        self.executed.emit(result)
+
+    def wait_for_worker(self, timeout_ms: int = 5000) -> None:
+        """Block until a running worker thread ends (used when the window closes)."""
+        worker = self._worker
+        if worker is not None:
+            worker.cancel()
+            worker.wait(timeout_ms)
 
     def _show_result(self, page: SqlPage, script: ScriptResult) -> None:
         shown = script.last_with_rows

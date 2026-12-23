@@ -34,6 +34,21 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
                               "olarak kaydeder", "Save the editor's (or selected) SQL as a "
                               "named favourite"),
     "status.favorite_saved": ("Favori kaydedildi.", "Favourite saved."),
+    # F24 background queries
+    "sql.stop": ("Durdur", "Stop"),
+    "sql.stop_tip": ("Çalışan sorguyu iptal et (Esc)", "Cancel the running query (Esc)"),
+    "sql.running": ("Sorgu arka planda çalışıyor… (Durdur veya Esc ile iptal edebilirsiniz)",
+                    "Query running in the background… (Stop or Esc cancels it)"),
+    "sql.cancelling": ("İptal ediliyor…", "Cancelling…"),
+    "sql.msg_cancelled": ("Sorgu kullanıcı tarafından iptal edildi.",
+                          "The query was cancelled by the user."),
+    "sql.elapsed": ("{s} sn · {done}/{total} ifade", "{s} s · {done}/{total} statements"),
+    "sql.finished_in": ("Süre: {s} sn", "Time: {s} s"),
+    "sql.busy_close": ("Bu sekmede sorgu çalışıyor; önce durdurun.",
+                       "A query is running in this tab; stop it first."),
+    "msg.query_running_close": ("Bir sorgu hâlâ çalışıyor. İptal edilip çıkılsın mı?",
+                                "A query is still running. Cancel it and quit?"),
+    "status.query_running": ("Sorgu çalışıyor…", "Query running…"),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

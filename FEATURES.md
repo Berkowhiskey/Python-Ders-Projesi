@@ -83,7 +83,11 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - `Ctrl+tekerlek` yakınlaştırma, Sığdır / %100 / Otomatik yerleştir; görünümleri gösterme seçeneği; çift tık → Veriyi Gözat
   - **Görüntü olarak kaydet**: PNG (2x çözünürlük) veya SVG
 - [ ] **F23** EXPLAIN QUERY PLAN görünümü
-- [ ] **F24** Arka planda sorgu + İptal
+- [x] **F24** Arka planda sorgu + İptal
+  - *SQL Çalıştır*'da `F5` / `Ctrl+Return` / `Shift+F5` sorguları **QThread** içinde çalıştırır; arayüz donmaz, geçen süre ve tamamlanan ifade sayısı canlı gösterilir
+  - **■ Durdur** butonu veya `Esc` → `connection.interrupt()`; iptal mesajı gösterilir, önceki bekleyen değişiklikler korunur
+  - Çalışırken veritabanına dokunan her şey (diğer sekmeler, Yaz/Geri Al, Aç/Kapat, Hücre Düzenle) kilitlenir; DDL sonrası şema yenilemesi sorgu bitince yapılır
+  - Deneme: `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT COUNT(*) FROM c;` → F5 → Esc
 - [ ] **F25** Veritabanı istatistikleri
 - [ ] **F26** TR / EN dil seçimi *(tüm metinler zaten `app/ui/i18n.py`'de TR+EN; menü yok)*
 - [ ] **F27** Klavye kısayolları & Yardım *(basit Hakkında diyaloğu var)*

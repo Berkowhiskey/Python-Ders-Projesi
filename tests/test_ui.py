@@ -17,6 +17,18 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox  #
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def wait_idle(window, qapp, timeout: float = 10.0) -> None:
+    """Process events until the background SQL query (if any) has finished."""
+    import time
+
+    end = time.monotonic() + timeout
+    while window.sql_tab.is_running() and time.monotonic() < end:
+        qapp.processEvents()
+        time.sleep(0.005)
+    qapp.processEvents()
+    assert not window.sql_tab.is_running(), "background query did not finish"
+
+
 @pytest.fixture(scope="module")
 def qapp():
     QSettings.setDefaultFormat(QSettings.Format.IniFormat)
@@ -154,7 +166,7 @@ def test_edit_cell_dock_roundtrip(window, qapp):
     assert tab.model.value(0, tab.model.columns.index("stok")) == b"\x00\xff"
 
 
-def test_sql_tab_execution_and_error_line(window):
+def test_sql_tab_execution_and_error_line(window, qapp):
     sql_tab = window.sql_tab
     result = sql_tab.run_sql("SELECT ad, fiyat FROM urunler ORDER BY fiyat DESC LIMIT 3;")
     page = sql_tab.current_page()
@@ -162,6 +174,7 @@ def test_sql_tab_execution_and_error_line(window):
     assert "3" in page.messages.toPlainText()
     page.editor.setPlainText("SELECT 1;\n\nSELECT * FROM yok;")
     sql_tab.run_all()
+    wait_idle(window, qapp)
     assert "yok" in page.messages.toPlainText()
     assert page.editor._error_line == 3
 
@@ -298,13 +311,16 @@ def test_keyboard_shortcuts_execute_sql(window, qapp):
     page.editor.setFocus()
     qapp.processEvents()
     QTest.keyClick(page.editor, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    wait_idle(window, qapp)
     assert page.result_model.columnCount() == 2  # Ctrl+Return ran everything
     cursor = page.editor.textCursor()
     cursor.movePosition(cursor.MoveOperation.Start)
     page.editor.setTextCursor(cursor)
     QTest.keyClick(page.editor, Qt.Key.Key_F5, Qt.KeyboardModifier.ShiftModifier)
+    wait_idle(window, qapp)
     assert page.result_model.columnCount() == 1  # Shift+F5 ran only line 1
     QTest.keyClick(page.editor, Qt.Key.Key_F5)
+    wait_idle(window, qapp)
     assert page.result_model.columnCount() == 2  # F5 ran everything
 
 
@@ -464,3 +480,40 @@ def test_sql_autocompletion(window, qapp):
     assert not popup.isVisible() and editor.toPlainText() == "tama"
     # new tabs get the schema too
     assert "musteriler" in window.sql_tab.new_page().editor.completer.columns
+
+
+def test_background_query_and_cancel(window, qapp):
+    import time
+
+    tab = window.sql_tab
+    page = tab.current_page()
+    # a normal background run: results arrive through signals, DDL refreshes the schema
+    page.editor.setPlainText("CREATE TABLE arka (x); INSERT INTO arka VALUES (1); "
+                             "SELECT COUNT(*) FROM urunler;")
+    tab.run_all()
+    wait_idle(window, qapp)
+    assert page.result_model.rows == [(45,)]
+    assert window.browse_tab.table_combo.findText("arka") >= 0
+    assert window.windowTitle().endswith("*") and window.write_action.isEnabled()
+
+    # an endless query keeps the UI alive and can be cancelled
+    page.editor.setPlainText("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) "
+                             "SELECT COUNT(*) FROM c;")
+    tab.run_all()
+    assert tab.is_running() and tab.stop_button.isEnabled() and not tab.run_button.isEnabled()
+    assert not window.tabs.isTabEnabled(window.tabs.indexOf(window.browse_tab))
+    assert not window.write_action.isEnabled() and not window.open_action.isEnabled()
+    end = time.monotonic() + 0.3
+    while time.monotonic() < end:  # the event loop keeps running meanwhile
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert tab.is_running()
+    tab.run_all()  # a second run while busy is ignored
+    tab.stop_button.click()
+    wait_idle(window, qapp)
+    assert "interrupt" in page.messages.toPlainText().lower()
+    assert "iptal" in page.messages.toPlainText().lower()
+    assert page.editor._error_line is None
+    assert window.tabs.isTabEnabled(window.tabs.indexOf(window.browse_tab))
+    assert window.write_action.isEnabled()  # the earlier changes are still pending
+    assert window.db.fetchone("SELECT COUNT(*) FROM arka") == (1,)

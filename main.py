@@ -12,6 +12,7 @@ import logging
 import os
 import sys
 import tempfile
+import time
 import traceback
 from pathlib import Path
 
@@ -116,6 +117,18 @@ def run_smoke_test(window, app: QApplication, db_path: str | None) -> None:
             assert result is not None and result.error is None, "SQL execution failed"
             app.processEvents()
             assert db.in_transaction, "write did not start a transaction"
+            page = window.sql_tab.current_page()
+            page.editor.setPlainText("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL "
+                                     "SELECT x + 1 FROM c) SELECT COUNT(*) FROM c;")
+            window.sql_tab.run_all()
+            assert window.sql_tab.is_running(), "background query did not start"
+            app.processEvents()
+            window.sql_tab.cancel()
+            deadline = time.monotonic() + 5
+            while window.sql_tab.is_running() and time.monotonic() < deadline:
+                app.processEvents()
+                time.sleep(0.01)
+            assert not window.sql_tab.is_running(), "background query was not cancelled"
             window.pragmas_tab.refresh()
             db.rollback()
             app.processEvents()
