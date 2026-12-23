@@ -57,6 +57,8 @@ class MenuMixin:
         self.delete_object_action = self._action("act.delete_object", self.delete_selected_object)
         self.create_index_action = self._action("act.create_index",
                                                 lambda: self.create_index(""))
+        self.preferences_action = self._action("act.preferences", self.show_preferences,
+                                               QKeySequence.StandardKey.Preferences)
         self.vacuum_action = self._action("act.vacuum", self.compact_database)
         self.integrity_action = self._action("act.integrity", self.integrity_check)
         self.fk_check_action = self._action("act.fk_check", self.foreign_key_check)
@@ -110,6 +112,8 @@ class MenuMixin:
             edit_menu.addAction(action)
         edit_menu.addSeparator()
         edit_menu.addAction(self.create_index_action)
+        edit_menu.addSeparator()
+        edit_menu.addAction(self.preferences_action)
 
         view_menu = bar.addMenu(t("menu.view"))
         for dock in (self.edit_cell_dock, self.schema_dock, self.sql_log_dock,

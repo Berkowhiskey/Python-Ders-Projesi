@@ -218,6 +218,21 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "cf.add": ("Kural ekle", "Add rule"),
     "cf.remove": ("Kuralı sil", "Remove rule"),
     "cf.applied": ("{n} biçim kuralı uygulandı.", "{n} formatting rules applied."),
+    # F29 preferences
+    "act.preferences": ("Tercihler…", "Preferences…"),
+    "prefs.title": ("Tercihler", "Preferences"),
+    "prefs.editor_font": ("SQL editörü yazı boyutu:", "SQL editor font size:"),
+    "prefs.ui_font": ("Arayüz yazı boyutu:", "Interface font size:"),
+    "prefs.system_default": ("Sistem varsayılanı", "System default"),
+    "prefs.csv_encoding": ("Varsayılan CSV kodlaması:", "Default CSV encoding:"),
+    "prefs.chunk": ("Gözat: parça başına satır (lazy loading):",
+                    "Browse: rows per chunk (lazy loading):"),
+    "prefs.null_text": ("NULL gösterim metni:", "Text shown for NULL:"),
+    "prefs.note": ("Değişiklikler hemen uygulanır ve sonraki açılışlarda da kullanılır. "
+                   "Büyük arayüz yazısı sunum/projeksiyon için kullanışlıdır.",
+                   "Changes apply immediately and are kept for the next start. A large "
+                   "interface font is handy on a projector."),
+    "status.preferences_saved": ("Tercihler kaydedildi.", "Preferences saved."),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

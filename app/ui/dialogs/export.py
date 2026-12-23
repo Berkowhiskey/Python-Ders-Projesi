@@ -33,7 +33,7 @@ class ExportCsvDialog(QDialog):
     """CSV export options; ``tables`` empty means a query result is exported."""
 
     def __init__(self, tables: list[str], current: str = "", parent: QWidget | None = None,
-                 default_encoding: str = "utf-8") -> None:
+                 default_encoding: str | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle(t("dlg.export_csv"))
         layout = QVBoxLayout(self)

@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.import_export import CSV_ENCODINGS, CsvOptions, read_csv_preview
+from app.ui import preferences
 from app.ui.i18n import t
 
 DELIMITERS = [(",", ","), (";", ";"), ("Tab", "\t"), ("|", "|")]
@@ -54,12 +55,12 @@ def quote_combo() -> QComboBox:
     return combo
 
 
-def encoding_combo(default: str = "utf-8") -> QComboBox:
-    """Combo with the supported encodings."""
+def encoding_combo(default: str | None = None) -> QComboBox:
+    """Combo with the supported encodings (default: the preferred CSV encoding)."""
     combo = QComboBox()
     combo.setEditable(True)
     combo.addItems(CSV_ENCODINGS)
-    combo.setCurrentText(default)
+    combo.setCurrentText(default or preferences.current().csv_encoding)
     return combo
 
 

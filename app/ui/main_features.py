@@ -8,14 +8,15 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QProcess
-from PySide6.QtWidgets import QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from app import APP_NAME
 from app.core import schema
 from app.core.stats import database_stats
-from app.ui import theme
+from app.ui import preferences, theme
 from app.ui.app_settings import settings
 from app.ui.dialogs.help_dialogs import ShortcutsDialog
+from app.ui.dialogs.preferences_dialog import PreferencesDialog
 from app.ui.dialogs.stats_dialog import StatsDialog
 from app.ui.i18n import current_language, t
 from app.ui.widgets.sql_editor import SqlEditor
@@ -142,3 +143,32 @@ class FeaturesMixin:
     def show_shortcuts(self) -> None:
         """Help > Keyboard Shortcuts (F1)."""
         ShortcutsDialog(self).exec()
+
+    # ------------------------------------------------------------------ preferences (F29)
+    def show_preferences(self) -> None:
+        """Edit > Preferences."""
+        dialog = PreferencesDialog(preferences.current(), self)
+        if dialog.exec() == PreferencesDialog.DialogCode.Accepted:
+            self.apply_preferences(preferences.save(dialog.preferences()))
+
+    def apply_ui_font(self, prefs: preferences.Preferences) -> None:
+        """Interface font size (0 = the size the application started with)."""
+        app = QApplication.instance()
+        if not hasattr(self, "_system_font_size"):
+            self._system_font_size = app.font().pointSize()
+        size = prefs.ui_font_size or self._system_font_size
+        if app.font().pointSize() != size:
+            font = app.font()
+            font.setPointSize(size)
+            app.setFont(font)
+
+    def apply_preferences(self, prefs: preferences.Preferences) -> None:
+        """Apply preferences to every open widget immediately."""
+        self.apply_ui_font(prefs)
+        for editor in self.findChildren(SqlEditor):
+            editor.set_font_size(prefs.editor_font_size)
+        self.browse_tab.model.set_display_options(prefs.chunk_size, prefs.null_text)
+        for page in self.sql_tab.pages():
+            page.result_model.null_text = prefs.null_text
+            page.result_view.viewport().update()
+        self.statusBar().showMessage(t("status.preferences_saved"), 4000)

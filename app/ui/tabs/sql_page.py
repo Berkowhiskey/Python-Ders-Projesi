@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.query import PLAN_INDEX, PLAN_SCAN, PLAN_TEMP, PlanNode, ScriptResult
+from app.ui import preferences
 from app.ui.i18n import t
 from app.ui.models.query_result_model import QueryResultModel
 from app.ui.widgets.find_bar import FindBar
@@ -47,7 +48,7 @@ class SqlPage(QWidget):
         box_layout.setSpacing(0)
         box_layout.addWidget(self.find_bar)
         box_layout.addWidget(self.editor)
-        self.result_model = QueryResultModel(self)
+        self.result_model = QueryResultModel(self, preferences.current().null_text)
         self.result_view = QTableView()
         self.result_view.setModel(self.result_model)
         self.result_view.verticalHeader().setDefaultSectionSize(24)

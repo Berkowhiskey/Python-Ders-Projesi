@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from app.core import schema
 from app.core.cond_format import FormatRule, rules_from_json, rules_to_json
 from app.core.database import DatabaseManager
+from app.ui import preferences
 from app.ui.app_settings import settings
 from app.ui.dialogs.cond_format_dialog import CondFormatDialog
 from app.ui.i18n import t
@@ -73,7 +74,8 @@ class BrowseTab(QWidget):
         bar.addWidget(self.count_label)
         layout.addLayout(bar)
 
-        self.model = SqliteTableModel(db, self)
+        prefs = preferences.current()
+        self.model = SqliteTableModel(db, self, prefs.chunk_size, prefs.null_text)
         self.model.error_occurred.connect(self._on_model_error)
         self.model.total_changed.connect(self._on_total_changed)
         self.model.dataChanged.connect(lambda *_: self._emit_current_cell())

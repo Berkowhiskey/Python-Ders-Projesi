@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
 
 from app.core.completion import SQL_FUNCTIONS, SQL_KEYWORDS, SQL_TYPES
 from app.core.text_tools import format_sql, toggle_comment
+from app.ui import preferences
 from app.ui.i18n import t
 from app.ui.theme import LIGHT_EDITOR_COLORS, editor_colors
 from app.ui.widgets.sql_completer import SqlCompleter
@@ -104,7 +105,7 @@ class SqlEditor(QPlainTextEdit):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-        font.setPointSize(11)
+        font.setPointSize(preferences.current().editor_font_size)
         self.setFont(font)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
@@ -203,6 +204,14 @@ class SqlEditor(QPlainTextEdit):
     def _clear_error(self) -> None:
         if self._error_line is not None:
             self.set_error_line(None)
+
+    def set_font_size(self, size: int) -> None:
+        """Change the editor font size (Preferences)."""
+        font = self.font()
+        font.setPointSize(size)
+        self.setFont(font)
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
+        self._update_margins()
 
     def set_colors(self, colors: dict[str, str]) -> None:
         """Apply an editor colour scheme."""

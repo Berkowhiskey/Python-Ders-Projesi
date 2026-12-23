@@ -119,7 +119,9 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [x] **F28** Koşullu biçimlendirme
   - *Veriyi Gözat* → **Koşullu biçim…**: sütun + koşul + arka plan / yazı rengi + kalın; filtre satırıyla aynı söz dizimi (`>1000`, `<=5`, `=İzmir`, `10~20`, `NULL`, `kitap`)
   - Her hücreye ilk eşleşen kural uygulanır; kurallar veritabanı + tablo başına hatırlanır (yalnızca görünüm, veri değişmez)
-- [ ] **F29** Tercihler diyaloğu
+- [x] **F29** Tercihler diyaloğu
+  - *Düzen > Tercihler…* (`Ctrl+,`): SQL editörü yazı boyutu, **arayüz yazı boyutu** (projeksiyon için), varsayılan CSV kodlaması, lazy-loading parça boyutu, NULL gösterim metni; *Restore Defaults*
+  - Değişiklikler anında tüm açık editörlere/ızgaralara uygulanır ve QSettings'te saklanır
 - [ ] **F30** Test verisi üretici
 - [ ] **F31** Çoklu Browse sekmesi
 - [ ] **F32** README, FEATURES.md, DEMO.md

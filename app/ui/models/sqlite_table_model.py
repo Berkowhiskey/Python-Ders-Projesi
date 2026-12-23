@@ -176,6 +176,14 @@ class SqliteTableModel(QAbstractTableModel):
                     return styled
         return cell_role_data(value, role, self.null_text)
 
+    def set_display_options(self, chunk_size: int, null_text: str) -> None:
+        """Apply Preferences: lazy-load chunk size and NULL text."""
+        self._chunk = max(1, chunk_size)
+        self.null_text = null_text
+        if self._rows:
+            self.dataChanged.emit(self.index(0, 0),
+                                  self.index(len(self._rows) - 1, len(self._columns) - 1))
+
     def set_format_rules(self, rules: list[FormatRule]) -> None:
         """Conditional formatting rules (display only; F28)."""
         self.format_rules = list(rules)

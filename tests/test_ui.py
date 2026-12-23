@@ -825,3 +825,44 @@ def test_conditional_formatting(window, qapp, monkeypatch):
     assert [r.condition for r in tab.model.format_rules] == [">1000", "kitap"]
     tab.set_format_rules([])
     assert tab.model.data(tab.model.index(expensive, col), bg) is None
+
+
+def test_preferences_dialog_applies_everywhere(window, qapp, monkeypatch):
+    from app.ui import preferences
+    from app.ui.dialogs.import_csv import encoding_combo
+    from app.ui.dialogs.preferences_dialog import PreferencesDialog
+
+    original_font = qapp.font().pointSize()
+
+    def accept(dialog):
+        dialog.editor_font.setValue(16)
+        dialog.ui_font.setValue(13)
+        dialog.encoding.setCurrentText("cp1254")
+        dialog.chunk.setValue(200)
+        dialog.null_text.setText("∅")
+        return PreferencesDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(PreferencesDialog, "exec", accept)
+    try:
+        window.show_preferences()
+        prefs = preferences.current()
+        assert (prefs.editor_font_size, prefs.chunk_size, prefs.null_text) == (16, 200, "∅")
+        assert preferences.load() == prefs  # persisted in QSettings
+        assert window.sql_tab.current_page().editor.font().pointSize() == 16
+        assert window.sql_tab.new_page().editor.font().pointSize() == 16
+        assert qapp.font().pointSize() == 13
+        assert encoding_combo().currentText() == "cp1254"
+        window.browse_table("siparis_detaylari")  # 1177 rows
+        model = window.browse_tab.model
+        model.reload()
+        assert model.rowCount() == 200 and model.canFetchMore()
+        window.browse_table("urunler")
+        model = window.browse_tab.model
+        col = model.columns.index("gorsel")
+        null_row = next(r for r in range(model.rowCount()) if model.value(r, col) is None)
+        assert model.data(model.index(null_row, col)) == "∅"
+        assert preferences.Preferences(99, -5, "bogus", 1, "").normalized() == \
+            preferences.Preferences(32, 0, "utf-8", 100, "NULL")
+    finally:
+        window.apply_preferences(preferences.save(preferences.Preferences()))
+    assert qapp.font().pointSize() == original_font

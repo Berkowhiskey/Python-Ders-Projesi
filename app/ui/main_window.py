@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 from app import APP_NAME
 from app.core.database import DatabaseManager
 from app.core.history import QueryHistory, default_history_path
-from app.ui import theme
+from app.ui import preferences, theme
 from app.ui.app_settings import settings
 from app.ui.db_signals import DbSignals
 from app.ui.dialogs.help_dialogs import AboutDialog
@@ -54,6 +54,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         super().__init__()
         load_language(settings().value("language", "tr"))
         theme.apply_theme(settings().value("theme", "light"))
+        preferences.reset_cache()
         self.db = DatabaseManager()
         self._busy = False
         self._schema_pending = False
@@ -104,6 +105,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         else:
             QTimer.singleShot(0, lambda: self.resizeDocks(
                 [self.edit_cell_dock], [380], Qt.Orientation.Horizontal))
+        self.apply_ui_font(preferences.current())
         self._refresh_schema()
         self._update_state()
 
