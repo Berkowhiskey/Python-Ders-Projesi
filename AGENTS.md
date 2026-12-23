@@ -66,6 +66,8 @@ Yeni bir bağımlılık eklemeden önce kullanıcıya sor. `requirements.txt` he
 │   │   ├── text_tools.py    # bul/değiştir, yorum satırı aç/kapat, basit SQL biçimlendirici
 │   │   ├── plot_data.py     # Plot paneli için veri hazırlama (sayı/tarih/kategori ekseni)
 │   │   ├── stats.py         # veritabanı istatistikleri
+│   │   ├── cond_format.py   # koşullu biçimlendirme kuralları (filtre söz dizimi)
+│   │   ├── fake_data.py     # test verisi üretici (sütun adı/tipine göre Türkçe veri)
 │   │   ├── pragmas.py       # pragma okuma/yazma
 │   │   ├── history.py       # sorgu geçmişi (JSON dosyada kalıcı)
 │   │   └── utils.py         # quote_identifier, split_sql_statements, app_data_dir, vb.
@@ -76,10 +78,13 @@ Yeni bir bağımlılık eklemeden önce kullanıcıya sor. `requirements.txt` he
 │   │   ├── format_actions.py # JSON/Markdown/HTML dışa aktarma, JSON içe aktarma (mixin)
 │   │   ├── query_worker.py  # QThread ile arka planda SQL çalıştırma + iptal (F24)
 │   │   ├── theme.py         # açık/koyu tema: Fusion paleti + QSS + editör renkleri
+│   │   ├── preferences.py   # Tercihler (yazı boyutları, CSV kodlaması, parça boyutu, NULL metni)
 │   │   ├── app_settings.py  # settings() -> QSettings("PyDBBrowser", "PyDBBrowser")
-│   │   ├── tabs/            # structure_tab.py, browse_tab.py, sql_tab.py (+ sql_page.py), pragmas_tab.py, er_tab.py
+│   │   ├── tabs/            # structure_tab.py, browse_tab.py, sql_tab.py (+ sql_page.py), pragmas_tab.py, er_tab.py,
+│   │   │                    # browse_area.py (yan yana Gözat panelleri)
 │   │   ├── dialogs/         # create_table, create_index, import_csv, export, results, stats_dialog,
-│   │   │                    # help_dialogs (kısayollar + hakkında), preferences (Faz 3)
+│   │   │                    # help_dialogs (kısayollar + hakkında), preferences_dialog,
+│   │   │                    # cond_format_dialog, fake_data_dialog
 │   │   ├── widgets/         # sql_editor.py (highlighter + satır no), edit_cell_dock.py,
 │   │   │                    # schema_dock.py, sql_log_dock.py, plot_dock.py, er_diagram.py,
 │   │   │                    # history_dock.py, sql_completer.py, find_bar.py, grid_copy.py, filter_header.py
@@ -88,10 +93,13 @@ Yeni bir bağımlılık eklemeden önce kullanıcıya sor. `requirements.txt` he
 │   └── resources/
 │       ├── themes/          # light.qss, dark.qss
 │       └── icons/           # (opsiyonel) svg ikonlar
+├── docs/screenshots/        # README ekran görüntüleri
+├── DEMO.md                  # 5 dakikalık sunum senaryosu
 ├── sample_data/
 │   └── create_sample_db.py  # demo veritabanı üretir (Chinook benzeri, Türkçe içerik)
 └── tests/
-    ├── conftest.py          # geçici (tmp_path) veritabanı fixture'ları
+    ├── conftest.py          # geçici (tmp_path) veritabanı + GUI (qapp, window) fixture'ları
+    ├── test_features_audit.py # FEATURES.md iddialarının denetimi
     └── test_*.py
 ```
 

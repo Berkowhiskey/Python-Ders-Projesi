@@ -2,15 +2,17 @@
 
 Sunumda kanıt olarak kullanılır. Biten her özellik `[x]` ile işaretlenir; yanında nasıl deneneceği (menü yolu / kısayol) yazılır.
 
+**Doğrulama:** İşaretli her madde otomatik testlerle desteklenir: 215 test (core + offscreen GUI). `tests/test_features_audit.py` bu dosyadaki ayrıntıları tek tek dener: sürükle-bırak, kısayollar, Hücre Düzenle modları, CSV/dump seçenekleri, komut satırı… Ayrıca `python main.py --smoke-test` her özelliği kısaca çalıştırır. Son denetim: 24.12.2026.
+
 Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py sample_data/demo.db`
 
 ## Faz 1 — Çekirdek (P0)
 
 - [x] **F01** Yeni / Aç / Kapat, son açılan dosyalar
-  - *Dosya > Yeni Veritabanı* (`Ctrl+N`), *Dosya > Veritabanı Aç* (`Ctrl+O`), *Dosya > Veritabanını Kapat* (`Ctrl+W` / `Ctrl+F4`)
+  - *Dosya > Yeni Veritabanı* (`Ctrl+N`, ardından Tablo Oluştur açılır), *Dosya > Veritabanı Aç* (`Ctrl+O`), *Dosya > Veritabanını Kapat* (`Ctrl+W` / `Ctrl+F4`), *Çıkış* (`Ctrl+Q`)
   - *Dosya > Son Açılanlar*: son 10 dosya (QSettings), "Listeyi temizle"
   - Komut satırı: `python main.py dosya.db`
-  - Pencereye sürükle-bırak: `.db` açar, `.sql` SQL sekmesinde açar, `.csv` içe aktarma sihirbazını başlatır
+  - Pencereye sürükle-bırak: `.db` açar, `.sql` SQL sekmesinde açar, `.csv` içe aktarma sihirbazını, `.json` JSON içe aktarmayı başlatır
 - [x] **F02** Write Changes / Revert Changes
   - *Dosya > Değişiklikleri Yaz* (`Ctrl+S`) ve *Değişiklikleri Geri Al* (araç çubuğunda da var)
   - Tüm değişiklikler tek transaction içinde; kaydedilmemiş değişiklik varsa başlıkta `*`, kapatırken / başka dosya açarken Kaydet–Vazgeç–İptal sorusu
@@ -34,14 +36,14 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - Hücreye çift tıklayıp düzenleme; NULL gri-italik; BLOB `Görüntü (n bayt)` + küçük resim
   - **Yeni kayıt** / **Kaydı sil** butonları; başlığa tıklayarak sıralama (SQL `ORDER BY`)
   - **Sütun başına filtre satırı**: `abc` (içerir), `=abc`, `>10`, `<=5`, `<>3`, `10~20` (arasında), `NULL`, `NOT NULL` (SQL `WHERE`)
-  - Satır sayısı sekmede ve durum çubuğunda; görünümler (view) salt okunur; `Ctrl+C` seçili hücreleri kopyalar; `F5` yeniler
+  - Satır sayısı panelde ve durum çubuğunda; görünümler (view) salt okunur; `Ctrl+C` seçili hücreleri kopyalar; `F5` yeniler
 - [x] **F09** Execute SQL sekmesi
   - *SQL Çalıştır* sekmesi: sözdizimi renklendirme + satır numarası + geçerli satır vurgusu
   - `F5` / `Ctrl+Return` / `Ctrl+R` tümünü (veya seçimi), `Shift+F5` seçili/geçerli satırı çalıştırır
   - Sonuç ızgarası + mesaj paneli (dönen/etkilenen satır, süre ms, hata ve hatanın olduğu satır kırmızı vurgulanır)
-  - **Çoklu SQL sekmesi** (`+` butonu veya `Ctrl+T`), **SQL aç / Kaydet / Farklı kaydet** (.sql), **Sonucu CSV'ye aktar**
+  - **Çoklu SQL sekmesi** (`+` butonu veya `Ctrl+T`), **SQL aç / Kaydet / Farklı kaydet** (.sql), **Sonucu dışa aktar ▾** (CSV / JSON / Markdown / HTML)
 - [x] **F10** Edit Pragmas sekmesi
-  - *Pragma Düzenle* sekmesi: foreign_keys, journal_mode, synchronous, user_version, cache_size, auto_vacuum, encoding (salt okunur), page_size (salt okunur); **Kaydet** / **Geri al**
+  - *Pragma Düzenle* sekmesi: foreign_keys, journal_mode, synchronous, user_version, cache_size, auto_vacuum, encoding (salt okunur), page_size (salt okunur); **Kaydet** / **Geri al** (seçenekler büyük/küçük harf duyarsız eşleşir)
   - Transaction içinde çalışmayan pragmalar için önce "değişiklikler yazılsın mı?" sorulur
 - [x] **F11** DB Schema ve SQL Log panelleri
   - *Görünüm* menüsünden açılıp kapanır. **DB Şeması**: salt okunur ağaç (sütunlar ve tipleri, PK işareti)
@@ -51,7 +53,7 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - **Uygula** (`Ctrl+Return`), **NULL yap**, **Dosyadan içe aktar**, **Dosyaya dışa aktar**
 - [x] **F13** CSV içe/dışa aktarma
   - *Dosya > İçe Aktar > CSV dosyasından tablo*: başlık satırı, ayraç (otomatik tahmin), tırnak, kodlama (UTF-8, UTF-8-BOM, cp1254, latin-1), boşları NULL say, canlı önizleme, yeni tablo (tip tahmini) veya mevcut tabloya ekleme
-  - *Dosya > Dışa Aktar > Tabloyu CSV olarak*: tablo/görünüm, ayraç, tırnak, kodlama, satır sonu; sorgu sonucu için SQL sekmesindeki **Sonucu CSV'ye aktar**
+  - *Dosya > Dışa Aktar > Tabloyu CSV olarak*: tablo/görünüm, ayraç, tırnak, kodlama, satır sonu; sorgu sonucu için SQL sekmesindeki **Sonucu dışa aktar ▾ > CSV olarak**
 - [x] **F14** SQL dump içe/dışa aktarma
   - *Dosya > Dışa Aktar > Veritabanını SQL dosyası olarak*: tüm tablolar veya seçili tablolar; şema+veri / yalnızca şema / yalnızca veri; indeks/tetikleyici/görünümleri dahil etme
   - *Dosya > İçe Aktar > SQL dosyasından veritabanı*: ifade ifade çalıştırılır (executescript yok), hata olursa satır numarası bildirilir ve tüm içe aktarma geri alınır; açık DB yoksa yeni DB oluşturur
@@ -72,7 +74,7 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - Izgaralarda sağ tık (Veriyi Gözat ve SQL sonucu): **Kopyala**, **INSERT ifadesi olarak kopyala**, **Markdown tablosu olarak kopyala** (seçili satır × sütunlar)
 - [x] **F18** Koyu / Açık tema
   - *Görünüm > Tema > Açık / Koyu*: anında geçiş, tercih QSettings'te saklanır (açılışta uygulanır)
-  - Fusion paleti + `app/resources/themes/light.qss` / `dark.qss`; SQL editör renk şeması, ER diyagramı ve hata/ipucu etiketleri de temaya uyar
+  - Sabit Fusion paletleri (Windows koyu modundan bağımsız) + `app/resources/themes/light.qss` / `dark.qss`; SQL editör renk şeması, ER diyagramı, grafik ve hata/ipucu etiketleri de temaya uyar
 - [x] **F19** Sorgu geçmişi ve favoriler
   - **Sorgu Geçmişi** paneli (*Görünüm > Sorgu Geçmişi*): SQL sekmesinde çalıştırılan her sorgu zaman ve veritabanı adıyla kalıcı kaydedilir (`~/.pydbbrowser/history.json`)
   - Arama kutusu (Türkçe İ/ı duyarsız), Tümü / ★ Favoriler filtresi; **çift tık** veya *Editöre getir* → SQL sekmesine
@@ -128,5 +130,8 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - INTEGER PRIMARY KEY otomatik; **yabancı anahtarlar** üst tablodaki mevcut değerlerden; UNIQUE/CHECK'i bozan satırlar atlanıp yeniden üretilir; Geri Al ile geri alınabilir
 - [x] **F31** Çoklu Browse sekmesi
   - *Veriyi Gözat* → **+ Yeni panel** (veya *Görünüm > Yeni Gözat paneli*, `Ctrl+Shift+B`): en fazla 4 tabloyu **yan yana** gezme; *Yatay / dikey* ile alt alta dizme; ✕ ile kapatma
-  - Her panelin kendi filtresi, sıralaması ve koşullu biçimi var; tıklanan panel **etkin panel** olur (mavi çerçeve) ve Hücre Düzenle / Grafik onu kullanır; şema ve veri değişiklikleri tüm panellere yansır
-- [ ] **F32** README, FEATURES.md, DEMO.md
+  - Her panelin kendi tablosu, filtresi ve sıralaması var (koşullu biçim kuralları tablo başına saklanır); tıklanan panel **etkin panel** olur (mavi çerçeve) ve Hücre Düzenle / Grafik onu kullanır; şema ve veri değişiklikleri tüm panellere yansır
+- [x] **F32** README, FEATURES.md, DEMO.md
+  - [README.md](README.md): tanıtım, **ekran görüntüleri** (`docs/screenshots/`), kurulum (Windows / macOS / Linux), kullanım (başlatma, temel iş akışı, ayarlar), testler, mimari, ekip
+  - [DEMO.md](DEMO.md): sunum öncesi hazırlık + 5 dakikalık adım adım senaryo (süreleriyle), soru-cevap ve yedek plan
+  - Bu dosya: tüm maddeler denetlendi; denetimde bulunan 3 hata düzeltildi (Windows'ta `Ctrl+Q` / `Ctrl+,` kısayolları, pragma seçeneklerinde büyük/küçük harf, koyu modlu Windows'ta açık tema)
