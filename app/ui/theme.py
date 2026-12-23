@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -26,7 +27,39 @@ DARK_EDITOR_COLORS = {
 }
 
 _current = "light"
-_light_palette: QPalette | None = None
+
+
+def light_palette() -> QPalette:
+    """A fixed light Fusion palette (independent of the Windows dark mode setting)."""
+    p = QPalette()
+    text, window = QColor("#1b1b1b"), QColor("#efefef")
+    roles = {
+        QPalette.ColorRole.Window: window,
+        QPalette.ColorRole.WindowText: text,
+        QPalette.ColorRole.Base: QColor("#ffffff"),
+        QPalette.ColorRole.AlternateBase: QColor("#f5f6f8"),
+        QPalette.ColorRole.ToolTipBase: QColor("#ffffdc"),
+        QPalette.ColorRole.ToolTipText: text,
+        QPalette.ColorRole.PlaceholderText: QColor("#7f7f7f"),
+        QPalette.ColorRole.Text: text,
+        QPalette.ColorRole.Button: window,
+        QPalette.ColorRole.ButtonText: text,
+        QPalette.ColorRole.BrightText: QColor("#ffffff"),
+        QPalette.ColorRole.Light: QColor("#ffffff"),
+        QPalette.ColorRole.Midlight: QColor("#cacaca"),
+        QPalette.ColorRole.Mid: QColor("#b8b8b8"),
+        QPalette.ColorRole.Dark: QColor("#9f9f9f"),
+        QPalette.ColorRole.Shadow: QColor("#767676"),
+        QPalette.ColorRole.Highlight: QColor("#308cc6"),
+        QPalette.ColorRole.HighlightedText: QColor("#ffffff"),
+        QPalette.ColorRole.Link: QColor("#0b57d0"),
+    }
+    for role, color in roles.items():
+        p.setColor(role, color)
+    for role in (QPalette.ColorRole.Text, QPalette.ColorRole.WindowText,
+                 QPalette.ColorRole.ButtonText):
+        p.setColor(QPalette.ColorGroup.Disabled, role, QColor("#a0a0a0"))
+    return p
 
 
 def dark_palette() -> QPalette:
@@ -90,12 +123,13 @@ def load_stylesheet(name: str) -> str:
 
 def apply_theme(name: object, app: QApplication | None = None) -> str:
     """Activate a theme ('light' or 'dark') for the whole application; returns its name."""
-    global _current, _light_palette
+    global _current
     app = app or QApplication.instance()
     theme = name if name in THEMES else "light"
-    if _light_palette is None:
-        _light_palette = QPalette(app.style().standardPalette())
-    palette = dark_palette() if theme == "dark" else QPalette(_light_palette)
+    hints = app.styleHints()
+    if hasattr(hints, "setColorScheme"):  # Qt 6.8+: keep native parts in step
+        hints.setColorScheme(Qt.ColorScheme.Dark if theme == "dark" else Qt.ColorScheme.Light)
+    palette = dark_palette() if theme == "dark" else light_palette()
     if app.palette() != palette:
         app.setPalette(palette)
     stylesheet = load_stylesheet(theme)
