@@ -8,8 +8,10 @@ import sqlite3
 from PySide6.QtWidgets import QInputDialog
 
 from app.core import schema
+from app.core.stats import database_stats
 from app.ui import theme
 from app.ui.app_settings import settings
+from app.ui.dialogs.stats_dialog import StatsDialog
 from app.ui.i18n import t
 from app.ui.widgets.sql_editor import SqlEditor
 
@@ -88,3 +90,14 @@ class FeaturesMixin:
         self.plot_dock.raise_()
         self.plot_dock.set_source("sql" if self.tabs.currentWidget() is self.sql_tab
                                   else "browse")
+
+    def show_stats(self) -> None:
+        """Tools > Database Statistics."""
+        if not self.db.is_open:
+            return
+        try:
+            stats = database_stats(self.db)
+        except sqlite3.Error as exc:
+            self.show_error(exc)
+            return
+        StatsDialog(stats, self).exec()

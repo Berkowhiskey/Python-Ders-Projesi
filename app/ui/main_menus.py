@@ -62,12 +62,13 @@ class MenuMixin:
         self.fk_check_action = self._action("act.fk_check", self.foreign_key_check)
         self.about_action = self._action("act.about", self.show_about)
         self.er_action = self._action("act.er_diagram", self.show_er_diagram)
+        self.stats_action = self._action("act.stats", self.show_stats)
         self.db_actions = [
             self.close_action, self.import_csv_action, self.export_csv_action,
             self.export_sql_action, self.create_table_action, self.modify_table_action,
             self.delete_object_action, self.create_index_action, self.vacuum_action,
             self.integrity_action, self.fk_check_action, self.import_json_action,
-            *self.export_format_actions,
+            *self.export_format_actions, self.stats_action,
         ]
 
     def _create_menus(self) -> None:
@@ -121,6 +122,7 @@ class MenuMixin:
         for action in (self.vacuum_action, self.integrity_action, self.fk_check_action):
             tools_menu.addAction(action)
         tools_menu.addSeparator()
+        tools_menu.addAction(self.stats_action)
         tools_menu.addAction(self.er_action)
 
         help_menu = bar.addMenu(t("menu.help"))

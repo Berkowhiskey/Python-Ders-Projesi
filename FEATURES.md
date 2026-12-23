@@ -102,7 +102,9 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - **■ Durdur** butonu veya `Esc` → `connection.interrupt()`; iptal mesajı gösterilir, önceki bekleyen değişiklikler korunur
   - Çalışırken veritabanına dokunan her şey (diğer sekmeler, Yaz/Geri Al, Aç/Kapat, Hücre Düzenle) kilitlenir; DDL sonrası şema yenilemesi sorgu bitince yapılır
   - Deneme: `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT COUNT(*) FROM c;` → F5 → Esc
-- [ ] **F25** Veritabanı istatistikleri
+- [x] **F25** Veritabanı istatistikleri
+  - *Araçlar > Veritabanı İstatistikleri*: dosya boyutu, sayfa sayısı × sayfa boyutu, boş sayfalar, kullanılan alan, nesne sayıları (tablo/görünüm/indeks/tetikleyici), toplam satır, encoding, journal_mode, SQLite sürümü
+  - Tablo başına satır, **pay çubuğu** (%), sütun ve indeks sayısı; sütun başlığına tıklayarak sıralama; *Markdown olarak kopyala* (SQLite `dbstat` destekliyorsa tablo boyutu da gösterilir)
 - [ ] **F26** TR / EN dil seçimi *(tüm metinler zaten `app/ui/i18n.py`'de TR+EN; menü yok)*
 - [ ] **F27** Klavye kısayolları & Yardım *(basit Hakkında diyaloğu var)*
 

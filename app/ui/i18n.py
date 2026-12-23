@@ -383,3 +383,14 @@ def t(key: str, **kwargs: object) -> str:
         except (KeyError, IndexError, ValueError):
             return text
     return text
+
+
+def format_int(number: int) -> str:
+    """Integer with the thousands separator of the UI language (1.177 / 1,177)."""
+    text = f"{number:,}"
+    return text.replace(",", ".") if _language == "tr" else text
+
+
+def format_percent(value: float) -> str:
+    """Percentage in the style of the UI language (%37,7 / 37.7%)."""
+    return f"%{value:.1f}".replace(".", ",") if _language == "tr" else f"{value:.1f}%"

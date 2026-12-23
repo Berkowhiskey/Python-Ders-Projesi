@@ -126,6 +126,28 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "plot.choose_y": ("Y ekseni için sayısal bir sütun işaretleyin.",
                       "Check a numeric column for the Y axis."),
     "plot.info": ("{title}: {n} nokta", "{title}: {n} points"),
+    # F25 statistics
+    "act.stats": ("Veritabanı İstatistikleri", "Database Statistics"),
+    "stats.title": ("Veritabanı İstatistikleri", "Database Statistics"),
+    "stats.summary": ("Özet", "Summary"),
+    "stats.file": ("Dosya:", "File:"),
+    "stats.file_size": ("Dosya boyutu:", "File size:"),
+    "stats.pages": ("Sayfalar:", "Pages:"),
+    "stats.pages_value": ("{count} × {size}", "{count} × {size}"),
+    "stats.free_pages": ("Boş sayfalar:", "Free pages:"),
+    "stats.used": ("Kullanılan alan:", "Used space:"),
+    "stats.objects": ("Nesneler:", "Objects:"),
+    "stats.objects_value": ("{tables} tablo, {views} görünüm, {indexes} indeks, {triggers} "
+                            "tetikleyici", "{tables} tables, {views} views, {indexes} indexes, "
+                            "{triggers} triggers"),
+    "stats.total_rows": ("Toplam satır:", "Total rows:"),
+    "stats.table": ("Tablo", "Table"),
+    "stats.rows": ("Satır", "Rows"),
+    "stats.share": ("Pay", "Share"),
+    "stats.columns": ("Sütun", "Columns"),
+    "stats.indexes": ("İndeks", "Indexes"),
+    "stats.size": ("Boyut", "Size"),
+    "stats.copy": ("Markdown olarak kopyala", "Copy as Markdown"),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

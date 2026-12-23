@@ -663,3 +663,28 @@ def test_plot_dock(window, qapp, tmp_path):
     window.set_theme("light")  # redraw with both palettes must not fail
     dock.y_list.item(1).setCheckState(Qt.CheckState.Unchecked)
     assert "Y" in dock.info.text() or "sütun" in dock.info.text()
+
+
+def test_stats_dialog(window, qapp, monkeypatch):
+    from app.ui.dialogs.stats_dialog import StatsDialog
+
+    shown = []
+    monkeypatch.setattr(StatsDialog, "exec", lambda self: shown.append(self) or 0)
+    window.show_stats()
+    dialog = shown[0]
+    assert dialog.table.rowCount() == 7
+    assert dialog.table.item(0, 1).text() == "1.177"  # most rows first
+    dialog.copy_markdown()
+    assert qapp.clipboard().text().startswith("| Tablo | Satır |")
+    assert window.stats_action.isEnabled()
+
+
+def test_number_formats_follow_language():
+    from app.ui import i18n
+
+    try:
+        i18n.load_language("en")
+        assert i18n.format_int(1177) == "1,177" and i18n.format_percent(37.66) == "37.7%"
+    finally:
+        i18n.load_language("tr")
+    assert i18n.format_int(1177) == "1.177" and i18n.format_percent(37.66) == "%37,7"
