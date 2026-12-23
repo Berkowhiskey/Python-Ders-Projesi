@@ -7,7 +7,7 @@ from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QStyle
 
 from app.ui import theme
-from app.ui.i18n import t
+from app.ui.i18n import LANGUAGES, current_language, t
 
 
 class MenuMixin:
@@ -117,6 +117,16 @@ class MenuMixin:
             action.triggered.connect(lambda _checked=False, n=name: self.set_theme(n))
             self.theme_group.addAction(action)
             self.theme_actions[name] = action
+        language_menu = view_menu.addMenu(t("menu.language"))
+        self.language_group = QActionGroup(self)
+        self.language_actions: dict[str, QAction] = {}
+        for code in LANGUAGES:
+            action = language_menu.addAction(t(f"language.{code}"))
+            action.setCheckable(True)
+            action.setChecked(code == current_language())
+            action.triggered.connect(lambda _checked=False, c=code: self.set_language(c))
+            self.language_group.addAction(action)
+            self.language_actions[code] = action
 
         tools_menu = bar.addMenu(t("menu.tools"))
         for action in (self.vacuum_action, self.integrity_action, self.fk_check_action):

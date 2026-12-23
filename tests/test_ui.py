@@ -688,3 +688,69 @@ def test_number_formats_follow_language():
     finally:
         i18n.load_language("tr")
     assert i18n.format_int(1177) == "1.177" and i18n.format_percent(37.66) == "%37,7"
+
+
+def _visible_texts(window):
+    from PySide6.QtWidgets import QAbstractButton, QDockWidget, QGroupBox, QLabel, QMenu, \
+        QTabWidget, QTreeWidget
+
+    texts = []
+    for widget in window.findChildren(QAbstractButton):
+        texts += [widget.text(), widget.toolTip()]
+    for widget in window.findChildren(QLabel):
+        texts.append(widget.text())
+    for widget in window.findChildren(QGroupBox) + window.findChildren(QDockWidget):
+        texts.append(widget.title() if isinstance(widget, QGroupBox) else widget.windowTitle())
+    for tabs in window.findChildren(QTabWidget):
+        texts += [tabs.tabText(i) for i in range(tabs.count())]
+    for tree in window.findChildren(QTreeWidget):
+        header = tree.headerItem()
+        texts += [header.text(i) for i in range(header.columnCount())]
+    for menu in window.findChildren(QMenu):
+        texts += [a.text() for a in menu.actions()] + [menu.title()]
+    return [x for x in texts if x]
+
+
+def test_english_ui_has_no_turkish_texts(qapp, tmp_path, monkeypatch):
+    import re
+
+    from app.ui import i18n
+    from app.ui.app_settings import settings
+    from app.ui.main_window import MainWindow
+
+    monkeypatch.setenv("PYDB_DATA_DIR", str(tmp_path))
+    settings().setValue("language", "en")
+    try:
+        win = MainWindow()
+        allowed = {"Türkçe", "Dil / Language"}
+        turkish = [x for x in _visible_texts(win)
+                   if x not in allowed and re.search("[çğıİşöüÇĞŞÖÜ]", x)]
+        assert turkish == []
+        assert win.tabs.tabText(0) == "Database Structure"
+        win.close()
+        win.deleteLater()
+    finally:
+        settings().setValue("language", "tr")
+        i18n.load_language("tr")
+
+
+def test_language_switch_restarts(window, qapp, monkeypatch):
+    from PySide6.QtCore import QProcess
+
+    from app.ui.app_settings import settings
+    from app.ui.i18n import current_language
+
+    started = []
+    monkeypatch.setattr(QProcess, "startDetached", lambda *a: started.append(a) or True)
+    try:
+        window.answers["question"] = QMessageBox.StandardButton.No
+        window.set_language("en")
+        assert settings().value("language") == "en" and not started
+        assert window.language_actions["en"].isChecked() and current_language() == "tr"
+        window.answers["question"] = QMessageBox.StandardButton.Yes
+        window.set_language("en")
+        assert started and started[0][1][0].endswith("main.py")
+        assert started[0][1][1].endswith("demo.db")  # the open database is reopened
+        assert not window.db.is_open
+    finally:
+        settings().setValue("language", "tr")

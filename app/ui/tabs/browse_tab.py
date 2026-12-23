@@ -121,6 +121,9 @@ class BrowseTab(QWidget):
     def select_table(self, name: str) -> None:
         """Switch to ``name`` (e.g. from the Structure tab)."""
         index = self.table_combo.findText(name)
+        if index < 0:  # created a moment ago: the debounced schema refresh has not run yet
+            self.refresh_tables()
+            index = self.table_combo.findText(name)
         if index >= 0:
             if index == self.table_combo.currentIndex():
                 self.reload()

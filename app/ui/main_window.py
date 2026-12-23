@@ -85,6 +85,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         self.tabifyDockWidget(self.sql_log_dock, self.history_dock)
         self.tabifyDockWidget(self.history_dock, self.plot_dock)
         self.schema_dock.raise_()
+        QTimer.singleShot(0, self.schema_dock.raise_)  # raise_ is ignored before show()
 
         self._create_actions()
         self._create_menus()
@@ -379,4 +380,5 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         settings().setValue("windowState", self.saveState())
         self.db.close()
         event.accept()
+        self._start_restarted_instance()
         QApplication.processEvents()

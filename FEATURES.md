@@ -105,7 +105,10 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [x] **F25** Veritabanı istatistikleri
   - *Araçlar > Veritabanı İstatistikleri*: dosya boyutu, sayfa sayısı × sayfa boyutu, boş sayfalar, kullanılan alan, nesne sayıları (tablo/görünüm/indeks/tetikleyici), toplam satır, encoding, journal_mode, SQLite sürümü
   - Tablo başına satır, **pay çubuğu** (%), sütun ve indeks sayısı; sütun başlığına tıklayarak sıralama; *Markdown olarak kopyala* (SQLite `dbstat` destekliyorsa tablo boyutu da gösterilir)
-- [ ] **F26** TR / EN dil seçimi *(tüm metinler zaten `app/ui/i18n.py`'de TR+EN; menü yok)*
+- [x] **F26** TR / EN dil seçimi
+  - *Görünüm > Dil / Language > Türkçe / English*: tercih QSettings'te saklanır; "Şimdi yeniden başlatılsın mı?" → uygulama açık veritabanıyla yeniden açılır (kaydedilmemiş değişiklik soruları atlanmaz)
+  - Tüm görünür metinler `app/ui/i18n.py` + `i18n_features.py` üzerinden; Qt'nin standart butonları da (`qtbase` çevirisi) dile uyar; sayı biçimleri (1.177 / 1,177) dile göre
+  - Otomatik test: İngilizce arayüzde Türkçe karakterli metin kalmadığı doğrulanır
 - [ ] **F27** Klavye kısayolları & Yardım *(basit Hakkında diyaloğu var)*
 
 ## Faz 3 — Cila ve Sunum Hazırlığı (P2)

@@ -148,6 +148,18 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "stats.indexes": ("İndeks", "Indexes"),
     "stats.size": ("Boyut", "Size"),
     "stats.copy": ("Markdown olarak kopyala", "Copy as Markdown"),
+    # F26 language
+    "menu.language": ("Dil / Language", "Dil / Language"),
+    "language.tr": ("Türkçe", "Türkçe"),
+    "language.en": ("English", "English"),
+    "msg.restart_language": (
+        "Dil değişikliği uygulama yeniden başlatılınca geçerli olur. Şimdi yeniden "
+        "başlatılsın mı?\n\nThe language change takes effect after a restart. Restart now?",
+        "Dil değişikliği uygulama yeniden başlatılınca geçerli olur. Şimdi yeniden "
+        "başlatılsın mı?\n\nThe language change takes effect after a restart. Restart now?",
+    ),
+    "status.language_next_start": ("Dil bir sonraki açılışta değişecek.",
+                                   "The language will change at the next start."),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

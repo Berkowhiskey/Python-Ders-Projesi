@@ -4,19 +4,24 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+import sys
+from pathlib import Path
 
-from PySide6.QtWidgets import QInputDialog
+from PySide6.QtCore import QProcess
+from PySide6.QtWidgets import QInputDialog, QMessageBox
 
+from app import APP_NAME
 from app.core import schema
 from app.core.stats import database_stats
 from app.ui import theme
 from app.ui.app_settings import settings
 from app.ui.dialogs.stats_dialog import StatsDialog
-from app.ui.i18n import t
+from app.ui.i18n import current_language, t
 from app.ui.widgets.sql_editor import SqlEditor
 
 log = logging.getLogger(__name__)
 PLOT_MAX_ROWS = 50_000
+MAIN_SCRIPT = Path(__file__).resolve().parents[2] / "main.py"
 
 
 class FeaturesMixin:
@@ -101,3 +106,34 @@ class FeaturesMixin:
             self.show_error(exc)
             return
         StatsDialog(stats, self).exec()
+
+    # ------------------------------------------------------------------ language (F26)
+    def set_language(self, code: str) -> None:
+        """View > Language: store the choice and offer to restart the application."""
+        self.language_actions[code].setChecked(True)
+        if code == current_language():
+            return
+        settings().setValue("language", code)
+        answer = QMessageBox.question(self, APP_NAME, t("msg.restart_language"))
+        if answer == QMessageBox.StandardButton.Yes:
+            self.restart_application()
+        else:
+            self.statusBar().showMessage(t("status.language_next_start"), 6000)
+
+    def restart_application(self) -> bool:
+        """Close the window (asking about unsaved work) and start a new instance."""
+        args = [str(MAIN_SCRIPT)]
+        if self.db.path is not None:
+            args.append(str(self.db.path))
+        self._restart_args = args
+        if not self.close():
+            self._restart_args = None
+            return False
+        return True
+
+    def _start_restarted_instance(self) -> None:
+        """Called from closeEvent once the window really closes."""
+        args = getattr(self, "_restart_args", None)
+        if args:
+            self._restart_args = None
+            QProcess.startDetached(sys.executable, args)
