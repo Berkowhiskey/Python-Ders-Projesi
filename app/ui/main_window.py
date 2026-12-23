@@ -11,6 +11,7 @@ from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from app import APP_NAME, __version__
 from app.core.database import DatabaseManager
+from app.core.history import QueryHistory, default_history_path
 from app.ui.app_settings import settings
 from app.ui.db_signals import DbSignals
 from app.ui.i18n import load_language, t
@@ -31,6 +33,7 @@ from app.ui.tabs.pragmas_tab import PragmasTab
 from app.ui.tabs.sql_tab import SqlTab
 from app.ui.tabs.structure_tab import StructureTab
 from app.ui.widgets.edit_cell_dock import EditCellDock
+from app.ui.widgets.history_dock import HistoryDock
 from app.ui.widgets.schema_dock import SchemaDock
 from app.ui.widgets.sql_log_dock import SqlLogDock
 
@@ -68,10 +71,12 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
         self.edit_cell_dock = EditCellDock(self)
         self.schema_dock = SchemaDock(self.db, self)
         self.sql_log_dock = SqlLogDock(self)
+        self.history_dock = HistoryDock(QueryHistory(default_history_path()), self)
         right = Qt.DockWidgetArea.RightDockWidgetArea
         self.addDockWidget(right, self.edit_cell_dock)
         self.addDockWidget(right, self.schema_dock)
         self.tabifyDockWidget(self.schema_dock, self.sql_log_dock)
+        self.tabifyDockWidget(self.sql_log_dock, self.history_dock)
         self.schema_dock.raise_()
 
         self._create_actions()
@@ -111,6 +116,9 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
         self.sql_tab.executed.connect(self._on_sql_executed)
         self.sql_tab.export_result_requested.connect(self.export_query_result)
         self.er_tab.browse_requested.connect(self.browse_table)
+        self.sql_tab.query_run.connect(self._on_query_run)
+        self.sql_tab.favorite_requested.connect(self.save_favorite)
+        self.history_dock.sql_requested.connect(self.open_sql_text)
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self.er_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
 
@@ -134,6 +142,26 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
         title = f"{APP_NAME} - {name}" if is_open else APP_NAME
         self.setWindowTitle(title + (" *" if dirty else ""))
         self.path_label.setText(str(self.db.path) if self.db.path else t("status.no_db"))
+
+    def _on_query_run(self, sql: str) -> None:
+        self.history_dock.add_query(sql, self.db.path.name if self.db.path else "")
+
+    def open_sql_text(self, sql: str) -> None:
+        """Show SQL (e.g. from the history) in the Execute SQL tab."""
+        self.tabs.setCurrentWidget(self.sql_tab)
+        self.sql_tab.open_text(sql)
+
+    def save_favorite(self, sql: str) -> None:
+        """Ask for a title and store the SQL as a favourite snippet."""
+        first_line = " ".join(sql.split())[:40]
+        title, ok = QInputDialog.getText(self, t("history.favorite"),
+                                         t("history.favorite_title"), text=first_line)
+        if ok:
+            self.history_dock.add_favorite(sql, title,
+                                           self.db.path.name if self.db.path else "")
+            self.history_dock.show()
+            self.history_dock.raise_()
+            self.statusBar().showMessage(t("status.favorite_saved"), 4000)
 
     def _on_tab_changed(self, _index: int) -> None:
         if self.tabs.currentWidget() is self.er_tab:

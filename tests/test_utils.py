@@ -91,3 +91,10 @@ def test_human_size():
     assert utils.human_size(10) == "10 B"
     assert utils.human_size(2048) == "2.0 KB"
     assert utils.human_size(5 * 1024 * 1024) == "5.0 MB"
+
+
+def test_app_data_dir(monkeypatch, tmp_path):
+    monkeypatch.delenv("PYDB_DATA_DIR", raising=False)
+    assert utils.app_data_dir().name == ".pydbbrowser"
+    monkeypatch.setenv("PYDB_DATA_DIR", str(tmp_path))
+    assert utils.app_data_dir() == tmp_path

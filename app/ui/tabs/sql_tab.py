@@ -72,6 +72,8 @@ class SqlTab(QWidget):
     """Container of SQL pages with run/open/save actions."""
 
     executed = Signal(object)  # ScriptResult
+    query_run = Signal(str)  # SQL text about to be executed (for the history)
+    favorite_requested = Signal(str)
     export_result_requested = Signal(list, list)  # columns, rows
 
     def __init__(self, db: DatabaseManager, parent: QWidget | None = None) -> None:
@@ -88,6 +90,9 @@ class SqlTab(QWidget):
         save_button = QPushButton(t("sql.save"))
         save_as_button = QPushButton(t("sql.save_as"))
         self.export_button = QPushButton(t("sql.export_result"))
+        self.favorite_button = QPushButton("★ " + t("sql.save_favorite"))
+        self.favorite_button.setToolTip(t("sql.save_favorite_tip"))
+        self.favorite_button.clicked.connect(self._on_favorite_clicked)
         self.run_button.clicked.connect(self.run_all)
         self.run_line_button.clicked.connect(self.run_current)
         open_button.clicked.connect(self._on_open_clicked)
@@ -95,7 +100,7 @@ class SqlTab(QWidget):
         save_as_button.clicked.connect(lambda: self.save_current(save_as=True))
         self.export_button.clicked.connect(self._on_export_clicked)
         for button in (self.run_button, self.run_line_button, open_button, save_button,
-                       save_as_button):
+                       save_as_button, self.favorite_button):
             bar.addWidget(button)
         bar.addStretch()
         bar.addWidget(self.export_button)
@@ -185,6 +190,23 @@ class SqlTab(QWidget):
         else:
             self.new_page(text, target)
 
+    def open_text(self, sql: str) -> None:
+        """Put SQL into the current editor if it is empty, otherwise into a new tab."""
+        page = self.current_page()
+        if page and not page.editor.toPlainText().strip():
+            page.editor.setPlainText(sql)
+        else:
+            page = self.new_page(sql)
+            page.editor.document().setModified(True)
+        page.editor.setFocus()
+
+    def _on_favorite_clicked(self) -> None:
+        page = self.current_page()
+        text, _line = page.editor.selected_text_with_line()
+        text = text if text.strip() else page.editor.toPlainText()
+        if text.strip():
+            self.favorite_requested.emit(text)
+
     def _on_open_clicked(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, t("sql.open"), "", t("filter.sql"))
         if path:
@@ -251,6 +273,7 @@ class SqlTab(QWidget):
             if answer == QMessageBox.StandardButton.Yes:
                 self._db.commit()
         page.editor.set_error_line(None)
+        self.query_run.emit(sql)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             result = query.execute_script(self._db, sql, line_offset=line_offset)

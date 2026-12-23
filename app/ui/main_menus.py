@@ -94,7 +94,8 @@ class MenuMixin:
         edit_menu.addAction(self.create_index_action)
 
         view_menu = bar.addMenu(t("menu.view"))
-        for dock in (self.edit_cell_dock, self.schema_dock, self.sql_log_dock):
+        for dock in (self.edit_cell_dock, self.schema_dock, self.sql_log_dock,
+                     self.history_dock):
             view_menu.addAction(dock.toggleViewAction())
         view_menu.addSeparator()
         theme_menu = view_menu.addMenu(t("menu.theme"))

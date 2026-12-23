@@ -65,7 +65,11 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [x] **F18** Koyu / Açık tema
   - *Görünüm > Tema > Açık / Koyu*: anında geçiş, tercih QSettings'te saklanır (açılışta uygulanır)
   - Fusion paleti + `app/resources/themes/light.qss` / `dark.qss`; SQL editör renk şeması, ER diyagramı ve hata/ipucu etiketleri de temaya uyar
-- [ ] **F19** Sorgu geçmişi ve favoriler *(core hazır: `app/core/history.py`; arayüz yok)*
+- [x] **F19** Sorgu geçmişi ve favoriler
+  - **Sorgu Geçmişi** paneli (*Görünüm > Sorgu Geçmişi*): SQL sekmesinde çalıştırılan her sorgu zaman ve veritabanı adıyla kalıcı kaydedilir (`~/.pydbbrowser/history.json`)
+  - Arama kutusu (Türkçe İ/ı duyarsız), Tümü / ★ Favoriler filtresi; **çift tık** veya *Editöre getir* → SQL sekmesine
+  - ★ *Favori*: adlandırılmış favori yapma/kaldırma; SQL sekmesindeki **★ Favorilere ekle** butonu editördeki (veya seçili) SQL'i snippet olarak kaydeder
+  - Sağ tık: Editöre getir / Kopyala / Favori / Sil; *Geçmişi temizle* (favoriler korunur)
 - [ ] **F20** SQL otomatik tamamlama
 - [ ] **F21** Editör geliştirmeleri (Bul/Değiştir, yorum satırı, biçimlendirme)
 - [x] **F22** ER Diyagramı

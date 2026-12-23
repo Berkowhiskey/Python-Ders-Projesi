@@ -33,6 +33,7 @@ def window(qapp, tmp_path, monkeypatch):
 
     from app.ui.main_window import MainWindow
 
+    monkeypatch.setenv("PYDB_DATA_DIR", str(tmp_path / "data"))
     answers = {"question": QMessageBox.StandardButton.Yes}
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers["question"])
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
@@ -380,3 +381,43 @@ def test_display_text_formats(qapp):
     assert display_text(2.0) == "2.0" and display_text(0.1 + 0.2) == "0.3"
     assert display_text(None, "∅") == "∅" and display_text("a\nb") == "a ⏎ b"
     assert "5" in display_text(b"\x00" * 5)
+
+
+def test_query_history_and_favorites(window, qapp, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    dock = window.history_dock
+    window.sql_tab.run_sql("SELECT COUNT(*) FROM çalışanlar")
+    window.sql_tab.run_sql("SELECT ad FROM urunler")
+    assert dock.tree.topLevelItemCount() == 2
+    assert (tmp_path / "data" / "history.json").exists()  # never the real home folder
+    dock.search.setText("ÇALIŞAN")
+    assert dock.tree.topLevelItemCount() == 1
+    dock.search.clear()
+
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Ürün adları", True))
+    dock.tree.setCurrentItem(dock.tree.topLevelItem(0))
+    dock.favorite_button.click()
+    dock.scope.setCurrentIndex(1)
+    assert dock.tree.topLevelItemCount() == 1
+    assert "[Ürün adları]" in dock.tree.topLevelItem(0).text(2)
+
+    # snippet from the editor
+    page = window.sql_tab.current_page()
+    page.editor.setPlainText("SELECT * FROM kategoriler")
+    window.sql_tab.favorite_button.click()
+    assert dock.tree.topLevelItemCount() == 2
+
+    # double click / "open in editor" puts the SQL into a new tab (editor not empty)
+    count = window.sql_tab.tabs.count()
+    dock.tree.setCurrentItem(dock.tree.topLevelItem(1))
+    dock.use_button.click()
+    assert window.sql_tab.tabs.count() == count + 1
+    assert window.sql_tab.current_page().editor.toPlainText() == "SELECT ad FROM urunler"
+
+    dock.scope.setCurrentIndex(0)
+    dock.clear_button.click()  # answered "Yes"; favourites are kept
+    assert dock.tree.topLevelItemCount() == 2
+    dock.tree.setCurrentItem(dock.tree.topLevelItem(0))
+    dock.delete_button.click()
+    assert dock.tree.topLevelItemCount() == 1

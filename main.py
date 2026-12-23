@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import tempfile
 import traceback
@@ -18,8 +19,9 @@ from PySide6.QtCore import QLibraryInfo, QSettings, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app import APP_NAME, __version__
+from app.core.utils import app_data_dir
 
-LOG_DIR = Path.home() / ".pydbbrowser"
+LOG_DIR = app_data_dir()
 LOG_FILE = LOG_DIR / "pydbbrowser.log"
 log = logging.getLogger("pydbbrowser")
 
@@ -143,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setStyle("Fusion")
     install_excepthook(args.smoke_test)
     if args.smoke_test:  # keep the user's real settings (recent files, layout) untouched
+        os.environ["PYDB_DATA_DIR"] = tempfile.mkdtemp(prefix="pydb_data_")
         QSettings.setDefaultFormat(QSettings.Format.IniFormat)
         QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
                           tempfile.mkdtemp(prefix="pydb_settings_"))

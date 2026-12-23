@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 # Characters that may start a token we have to skip over while scanning SQL.
@@ -201,6 +203,12 @@ def needs_no_transaction(sql: str) -> bool:
         match = re.search(r"PRAGMA\s+(?:\w+\s*\.\s*)?(\w+)\s*(=|\()", bare, re.IGNORECASE)
         return bool(match) and match.group(1).lower() in NO_TRANSACTION_PRAGMAS
     return False
+
+
+def app_data_dir() -> Path:
+    """Folder for the log file and query history (``PYDB_DATA_DIR`` overrides it)."""
+    custom = os.environ.get("PYDB_DATA_DIR")
+    return Path(custom) if custom else Path.home() / ".pydbbrowser"
 
 
 def human_size(num_bytes: int) -> str:

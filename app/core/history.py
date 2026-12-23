@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
+from app.core.utils import app_data_dir
+
 
 @dataclass
 class HistoryEntry:
@@ -22,6 +24,15 @@ class HistoryEntry:
 def _fold(text: str) -> str:
     """Case-fold for searching; Turkish dotted/dotless i are treated as equal."""
     return text.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
+
+
+def default_history_path() -> Path:
+    """Location of the history file in the application data folder."""
+    return app_data_dir() / "history.json"
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
 
 
 class QueryHistory:
@@ -55,16 +66,31 @@ class QueryHistory:
         if not sql:
             return None
         if self.entries and self.entries[0].sql == sql:
-            self.entries[0].timestamp = datetime.now().isoformat(timespec="seconds")
+            self.entries[0].timestamp = _now()
             self.save()
             return self.entries[0]
-        entry = HistoryEntry(sql, datetime.now().isoformat(timespec="seconds"), database)
+        entry = HistoryEntry(sql, _now(), database)
         self.entries.insert(0, entry)
         favorites = [e for e in self.entries if e.favorite]
         others = [e for e in self.entries if not e.favorite][: self.max_entries]
         self.entries = sorted(favorites + others, key=lambda e: e.timestamp, reverse=True)
         self.save()
         return entry
+
+    def add_favorite(self, sql: str, title: str = "", database: str = "") -> HistoryEntry | None:
+        """Save a snippet directly as a favourite (not merged with history entries)."""
+        sql = sql.strip()
+        if not sql:
+            return None
+        entry = HistoryEntry(sql, _now(), database, favorite=True, title=title.strip())
+        self.entries.insert(0, entry)
+        self.save()
+        return entry
+
+    def remove(self, entry: HistoryEntry) -> None:
+        """Delete one entry and persist."""
+        self.entries = [e for e in self.entries if e is not entry]
+        self.save()
 
     def search(self, text: str) -> list[HistoryEntry]:
         """Entries whose SQL or title contains ``text`` (case-insensitive)."""

@@ -15,6 +15,25 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "theme.light": ("Açık", "Light"),
     "theme.dark": ("Koyu", "Dark"),
     "status.theme": ("Tema: {name}", "Theme: {name}"),
+    # F19 history and favourites
+    "dock.history": ("Sorgu Geçmişi", "Query History"),
+    "history.search": ("Geçmişte ara…", "Search history…"),
+    "history.all": ("Tümü", "All"),
+    "history.favorites": ("Favoriler", "Favourites"),
+    "history.time": ("Zaman", "Time"),
+    "history.use": ("Editöre getir", "Open in editor"),
+    "history.copy": ("Kopyala", "Copy"),
+    "history.favorite": ("Favori", "Favourite"),
+    "history.favorite_title": ("Favori adı:", "Favourite name:"),
+    "history.delete": ("Sil", "Delete"),
+    "history.clear": ("Geçmişi temizle", "Clear history"),
+    "history.confirm_clear": ("Sorgu geçmişi silinsin mi? (Favoriler korunur.)",
+                              "Delete the query history? (Favourites are kept.)"),
+    "sql.save_favorite": ("Favorilere ekle", "Add to favourites"),
+    "sql.save_favorite_tip": ("Editördeki (veya seçili) SQL'i adlandırılmış bir favori "
+                              "olarak kaydeder", "Save the editor's (or selected) SQL as a "
+                              "named favourite"),
+    "status.favorite_saved": ("Favori kaydedildi.", "Favourite saved."),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),
