@@ -18,30 +18,9 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
 
+from app.core.completion import SQL_FUNCTIONS, SQL_KEYWORDS, SQL_TYPES
 from app.ui.theme import LIGHT_EDITOR_COLORS, editor_colors
-
-SQL_KEYWORDS = (
-    "ABORT ACTION ADD AFTER ALL ALTER ALWAYS ANALYZE AND AS ASC ATTACH AUTOINCREMENT BEFORE "
-    "BEGIN BETWEEN BY CASCADE CASE CAST CHECK COLLATE COLUMN COMMIT CONFLICT CONSTRAINT CREATE "
-    "CROSS CURRENT CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP DATABASE DEFAULT DEFERRABLE "
-    "DEFERRED DELETE DESC DETACH DISTINCT DO DROP EACH ELSE END ESCAPE EXCEPT EXCLUDE EXCLUSIVE "
-    "EXISTS EXPLAIN FAIL FILTER FIRST FOLLOWING FOR FOREIGN FROM FULL GENERATED GLOB GROUP "
-    "GROUPS HAVING IF IGNORE IMMEDIATE IN INDEX INDEXED INITIALLY INNER INSERT INSTEAD "
-    "INTERSECT INTO IS ISNULL JOIN KEY LAST LEFT LIKE LIMIT MATCH MATERIALIZED NATURAL NO NOT "
-    "NOTHING NOTNULL NULL NULLS OF OFFSET ON OR ORDER OTHERS OUTER OVER PARTITION PLAN PRAGMA "
-    "PRECEDING PRIMARY QUERY RAISE RANGE RECURSIVE REFERENCES REGEXP REINDEX RELEASE RENAME "
-    "REPLACE RESTRICT RETURNING RIGHT ROLLBACK ROW ROWID ROWS SAVEPOINT SELECT SET STRICT TABLE "
-    "TEMP TEMPORARY THEN TIES TO TRANSACTION TRIGGER UNBOUNDED UNION UNIQUE UPDATE USING VACUUM "
-    "VALUES VIEW VIRTUAL WHEN WHERE WINDOW WITH WITHOUT"
-).split()
-SQL_TYPES = "INTEGER INT TEXT REAL BLOB NUMERIC VARCHAR CHAR BOOLEAN DATE DATETIME FLOAT DOUBLE"
-SQL_FUNCTIONS = (
-    "abs avg changes char coalesce count date datetime glob group_concat hex ifnull iif instr "
-    "julianday last_insert_rowid length lower ltrim max min nullif printf quote random "
-    "randomblob replace round rtrim sqlite_version strftime substr substring sum time "
-    "total total_changes trim typeof unicode upper zeroblob json json_extract json_object "
-    "json_array row_number rank dense_rank lag lead first_value last_value"
-).split()
+from app.ui.widgets.sql_completer import SqlCompleter
 
 LIGHT_COLORS = LIGHT_EDITOR_COLORS
 
@@ -127,6 +106,7 @@ class SqlEditor(QPlainTextEdit):
         self.colors = editor_colors()
         self.highlighter = SqlHighlighter(self.document(), self.colors)
         self._line_area = _LineNumberArea(self)
+        self.completer = SqlCompleter(self)
         self._error_line: int | None = None
         self.blockCountChanged.connect(self._update_margins)
         self.updateRequest.connect(self._update_line_area)
@@ -227,7 +207,21 @@ class SqlEditor(QPlainTextEdit):
         start_block = self.document().findBlock(cursor.selectionStart())
         return text, start_block.blockNumber() + 1
 
+    def set_schema(self, columns: dict[str, list[str]], views: set[str] | None = None) -> None:
+        """Names offered by auto-completion (tables/views and their columns)."""
+        self.completer.set_schema(columns, views)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
+        if self.completer.handle_key_press(event):
+            return
+        if event.key() == Qt.Key.Key_Space and \
+                event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.completer.update_popup(min_prefix=0)
+            return
+        self._edit_key(event)
+        self.completer.after_key_press(event)
+
+    def _edit_key(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Tab and not self.textCursor().hasSelection():
             self.insertPlainText("    ")
             return

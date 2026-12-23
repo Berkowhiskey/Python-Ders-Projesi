@@ -80,6 +80,7 @@ class SqlTab(QWidget):
         super().__init__(parent)
         self._db = db
         self._counter = 0
+        self._schema: tuple[dict[str, list[str]], set[str]] = ({}, set())
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
         self.run_button = QPushButton(t("sql.run_all"))
@@ -140,6 +141,7 @@ class SqlTab(QWidget):
         self._counter += 1
         page = SqlPage(self._counter)
         page.path = path
+        page.editor.set_schema(*self._schema)
         page.editor.setPlainText(text)
         page.editor.document().setModified(False)
         page.title_changed.connect(lambda p=page: self._update_title(p))
@@ -167,6 +169,12 @@ class SqlTab(QWidget):
         page.deleteLater()
         if self.tabs.count() == 0:
             self.new_page()
+
+    def set_schema(self, columns: dict[str, list[str]], views: set[str]) -> None:
+        """Update auto-completion names in every editor."""
+        self._schema = (columns, views)
+        for page in self.pages():
+            page.editor.set_schema(columns, views)
 
     def has_unsaved_pages(self) -> bool:
         """True if any page with a file has unsaved modifications."""

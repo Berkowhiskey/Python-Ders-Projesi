@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from app import APP_NAME, __version__
+from app.core import schema
 from app.core.database import DatabaseManager
 from app.core.history import QueryHistory, default_history_path
 from app.ui.app_settings import settings
@@ -130,6 +131,19 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
         self.browse_tab.refresh_tables()
         self.pragmas_tab.refresh()
         self.er_tab.schema_changed()
+        self._update_completion()
+
+    def _update_completion(self) -> None:
+        columns: dict[str, list[str]] = {}
+        views: set[str] = set()
+        if self.db.is_open:
+            try:
+                columns = {name: [c.name for c in cols]
+                           for name, cols in schema.get_schema_map(self.db).items()}
+                views = set(schema.list_views(self.db))
+            except sqlite3.Error as exc:
+                log.warning("completion schema not loaded: %s", exc)
+        self.sql_tab.set_schema(columns, views)
 
     def _update_state(self) -> None:
         is_open = self.db.is_open

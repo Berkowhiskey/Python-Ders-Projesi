@@ -70,7 +70,11 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - Arama kutusu (Türkçe İ/ı duyarsız), Tümü / ★ Favoriler filtresi; **çift tık** veya *Editöre getir* → SQL sekmesine
   - ★ *Favori*: adlandırılmış favori yapma/kaldırma; SQL sekmesindeki **★ Favorilere ekle** butonu editördeki (veya seçili) SQL'i snippet olarak kaydeder
   - Sağ tık: Editöre getir / Kopyala / Favori / Sil; *Geçmişi temizle* (favoriler korunur)
-- [ ] **F20** SQL otomatik tamamlama
+- [x] **F20** SQL otomatik tamamlama
+  - *SQL Çalıştır* editöründe 2 harf yazınca açılır (`Ctrl+Space` ile her an); `Enter` / `Tab` kabul, `Esc` kapatır
+  - Anahtar kelimeler, fonksiyonlar (`count(`), açık veritabanındaki tablo/görünüm ve sütun adları; renkli tür rozetleri (T/V/C/K/F)
+  - **Bağlama duyarlı**: `tablo.` veya takma ad (`FROM siparisler s` → `s.`) sonrası yalnızca o tablonun sütunları; sorguda geçen tabloların sütunları önce
+  - Boşluklu/özel adlar otomatik tırnaklanır; yeni tablolar (DDL) anında listeye girer; yazım biçimine uyar (`sel` → `select`, `SEL` → `SELECT`)
 - [ ] **F21** Editör geliştirmeleri (Bul/Değiştir, yorum satırı, biçimlendirme)
 - [x] **F22** ER Diyagramı
   - *ER Diyagramı* sekmesi (veya *Araçlar > ER Diyagramı* / araç çubuğu): tablolar kutu, yabancı anahtarlar FK sütunundan hedef sütuna **ok** olarak (QGraphicsScene)

@@ -421,3 +421,46 @@ def test_query_history_and_favorites(window, qapp, tmp_path, monkeypatch):
     dock.tree.setCurrentItem(dock.tree.topLevelItem(0))
     dock.delete_button.click()
     assert dock.tree.topLevelItemCount() == 1
+
+
+def test_sql_autocompletion(window, qapp):
+    from PySide6.QtTest import QTest
+
+    page = window.sql_tab.current_page()
+    editor = page.editor
+    popup = editor.completer.popup()
+    window.tabs.setCurrentWidget(window.sql_tab)
+    editor.setPlainText("SELECT * FROM ")
+    editor.moveCursor(editor.textCursor().MoveOperation.End)
+    QTest.keyClicks(editor, "musk")
+    assert not popup.isVisible()  # no table starts with "musk"
+    QTest.keyClick(editor, Qt.Key.Key_Backspace)  # "mus"
+    QTest.keyClick(editor, Qt.Key.Key_T)  # "must"
+    assert popup.isVisible()
+    assert editor.completer.model().index(0, 0).data() == "musteriler"
+    QTest.keyClick(editor, Qt.Key.Key_Return)
+    assert editor.toPlainText() == "SELECT * FROM musteriler"
+    assert not popup.isVisible()
+
+    # alias-qualified columns, accepted with Tab
+    editor.setPlainText("SELECT  FROM urunler u")
+    cursor = editor.textCursor()
+    cursor.setPosition(len("SELECT "))
+    editor.setTextCursor(cursor)
+    QTest.keyClicks(editor, "u.fi")
+    assert popup.isVisible() and editor.completer.model().rowCount() == 1
+    QTest.keyClick(editor, Qt.Key.Key_Tab)
+    assert editor.toPlainText() == "SELECT u.fiyat FROM urunler u"
+
+    # Ctrl+Space forces the popup, Escape closes it; new DDL is picked up
+    window.sql_tab.run_sql("CREATE TABLE tamamlama_testi (x)")
+    qapp.processEvents()
+    editor.setPlainText("tama")
+    editor.moveCursor(editor.textCursor().MoveOperation.End)
+    QTest.keyClick(editor, Qt.Key.Key_Space, Qt.KeyboardModifier.ControlModifier)
+    assert popup.isVisible()
+    assert editor.completer.model().index(0, 0).data() == "tamamlama_testi"
+    QTest.keyClick(editor, Qt.Key.Key_Escape)
+    assert not popup.isVisible() and editor.toPlainText() == "tama"
+    # new tabs get the schema too
+    assert "musteriler" in window.sql_tab.new_page().editor.completer.columns
