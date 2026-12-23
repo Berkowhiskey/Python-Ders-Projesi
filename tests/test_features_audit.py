@@ -12,7 +12,8 @@ from pathlib import Path
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QDialog, QFileDialog
-from test_ui import ROOT, qapp, window  # noqa: F401 - shared fixtures
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 
@@ -43,8 +44,13 @@ def test_structure_double_click_and_copy_create(window, qapp):
 
 
 def test_create_table_dialog_details():
-    from app.ui.dialogs.create_table import COL_AI, COL_CHECK, COL_FK, COL_NAME, \
-        CreateTableDialog
+    from app.ui.dialogs.create_table import (
+        COL_AI,
+        COL_CHECK,
+        COL_FK,
+        COL_NAME,
+        CreateTableDialog,
+    )
 
     dialog = CreateTableDialog()
     ok = dialog.button_box.button(dialog.button_box.StandardButton.Ok)

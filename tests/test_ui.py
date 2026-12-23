@@ -3,16 +3,12 @@
 from __future__ import annotations
 
 import os
-import sys
-import tempfile
 from pathlib import Path
-
-import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QSettings, Qt  # noqa: E402
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,42 +23,6 @@ def wait_idle(window, qapp, timeout: float = 10.0) -> None:
         time.sleep(0.005)
     qapp.processEvents()
     assert not window.sql_tab.is_running(), "background query did not finish"
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
-    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
-                      tempfile.mkdtemp(prefix="pydb_test_settings_"))
-    app = QApplication.instance() or QApplication([])
-    yield app
-
-
-@pytest.fixture
-def window(qapp, tmp_path, monkeypatch):
-    sys.path.insert(0, str(ROOT / "sample_data"))
-    from create_sample_db import create_sample_db
-
-    from app.ui.main_window import MainWindow
-
-    monkeypatch.setenv("PYDB_DATA_DIR", str(tmp_path / "data"))
-    answers = {"question": QMessageBox.StandardButton.Yes}
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers["question"])
-    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
-    errors: list[str] = []
-    monkeypatch.setattr(QMessageBox, "critical", lambda *a, **k: errors.append(str(a[2])))
-    win = MainWindow()
-    win.errors = errors
-    win.answers = answers
-    path = create_sample_db(tmp_path / "demo.db")
-    assert win.open_database(path)
-    qapp.processEvents()
-    yield win
-    win.db.rollback() if win.db.is_open else None
-    win.close()
-    win.deleteLater()
-    qapp.processEvents()
 
 
 def test_open_shows_schema_everywhere(window):
