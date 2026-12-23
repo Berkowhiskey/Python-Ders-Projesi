@@ -75,7 +75,11 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - Anahtar kelimeler, fonksiyonlar (`count(`), açık veritabanındaki tablo/görünüm ve sütun adları; renkli tür rozetleri (T/V/C/K/F)
   - **Bağlama duyarlı**: `tablo.` veya takma ad (`FROM siparisler s` → `s.`) sonrası yalnızca o tablonun sütunları; sorguda geçen tabloların sütunları önce
   - Boşluklu/özel adlar otomatik tırnaklanır; yeni tablolar (DDL) anında listeye girer; yazım biçimine uyar (`sel` → `select`, `SEL` → `SELECT`)
-- [ ] **F21** Editör geliştirmeleri (Bul/Değiştir, yorum satırı, biçimlendirme)
+- [x] **F21** Editör geliştirmeleri (Bul/Değiştir, yorum satırı, biçimlendirme)
+  - **Bul** `Ctrl+F` / **Bul ve değiştir** `Ctrl+H`: editör üstünde çubuk, tüm eşleşmeler vurgulanır, `n / toplam` sayacı, `F3` / `Shift+F3` / `Enter` ile gezinme, büyük/küçük harf ve tam kelime seçenekleri, *Değiştir* / *Tümünü değiştir* (tek adımda geri alınabilir), `Esc` kapatır
+  - **Yorum satırı** `Ctrl+/` (Türkçe klavyede `Ctrl+Shift+7`): seçili satırları `-- ` ile yorumlar / geri alır
+  - **SQL biçimlendirme** `Ctrl+Shift+F`: anahtar kelimeler büyük harf, her cümle (SELECT/FROM/JOIN/WHERE/GROUP BY…) ayrı satır, AND/OR girintili, CREATE TABLE sütunları alt alta; metin ve yorumlar korunur
+  - Hepsi SQL sekmesindeki **Editör ▾** menüsünde ve editörün sağ tık menüsünde
 - [x] **F22** ER Diyagramı
   - *ER Diyagramı* sekmesi (veya *Araçlar > ER Diyagramı* / araç çubuğu): tablolar kutu, yabancı anahtarlar FK sütunundan hedef sütuna **ok** olarak (QGraphicsScene)
   - Otomatik katmanlı yerleşim (referans verilen tablolar solda), kendine referans döngü olarak çizilir; PK/FK rozetleri, sütun tipleri

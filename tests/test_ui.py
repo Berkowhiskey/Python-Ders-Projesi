@@ -517,3 +517,47 @@ def test_background_query_and_cancel(window, qapp):
     assert window.tabs.isTabEnabled(window.tabs.indexOf(window.browse_tab))
     assert window.write_action.isEnabled()  # the earlier changes are still pending
     assert window.db.fetchone("SELECT COUNT(*) FROM arka") == (1,)
+
+
+def test_editor_find_replace_comment_format(window, qapp):
+    from PySide6.QtTest import QTest
+
+    page = window.sql_tab.current_page()
+    editor, bar = page.editor, page.find_bar
+    editor.setPlainText("select ad from urunler where ad like 'ad%';\nselect kadar from t;")
+    bar.show_bar(replace=True)
+    assert not bar.isHidden() and not bar.replace_edit.isHidden()
+    bar.find_edit.setText("ad")
+    assert len(bar.matches) == 4 and len(editor._matches) == 4
+    bar.word_check.setChecked(True)
+    assert len(bar.matches) == 3  # "kadar" excluded
+    assert editor.textCursor().selectedText() == "ad"
+    bar.find_next()
+    bar.find_next(backward=True)
+    assert "1 / 3" in bar.count_label.text()
+    bar.replace_edit.setText("isim")
+    bar.replace_current()
+    assert editor.toPlainText().startswith("select isim from")
+    assert bar.replace_everything() == 2
+    assert "ad" not in editor.toPlainText().replace("kadar", "")
+    editor.undo()  # replace-all is one undo step
+    assert editor.toPlainText().count("ad") == 3
+    QTest.keyClick(bar.find_edit, Qt.Key.Key_Escape)
+    assert bar.isHidden() and editor._matches == []
+
+    # Ctrl+/ comments the current line, again uncomments it
+    editor.setPlainText("SELECT 1;\nSELECT 2;")
+    editor.moveCursor(editor.textCursor().MoveOperation.Start)
+    QTest.keyClick(editor, Qt.Key.Key_Slash, Qt.KeyboardModifier.ControlModifier)
+    assert editor.toPlainText() == "-- SELECT 1;\nSELECT 2;"
+    editor.selectAll()
+    editor.toggle_comment()
+    assert editor.toPlainText() == "-- -- SELECT 1;\n-- SELECT 2;"
+    editor.toggle_comment()
+    assert editor.toPlainText() == "-- SELECT 1;\nSELECT 2;"
+
+    editor.setPlainText("select a, b from t where x = 1 and y = 2")
+    editor.format_sql()
+    assert editor.toPlainText() == "SELECT a,\n    b\nFROM t\nWHERE x = 1\n    AND y = 2"
+    editor.undo()
+    assert editor.toPlainText() == "select a, b from t where x = 1 and y = 2"

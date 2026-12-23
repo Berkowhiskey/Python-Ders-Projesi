@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QTabWidget,
+    QMenu,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -79,9 +80,20 @@ class SqlTab(QWidget):
         self.progress.setMaximumHeight(14)
         self.progress.setVisible(False)
         self.elapsed_label = QLabel()
+        self.editor_button = QToolButton()
+        self.editor_button.setText(t("edit.menu"))
+        self.editor_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        editor_menu = QMenu(self.editor_button)
+        page = self.current_page
+        editor_menu.addAction(t("edit.find") + "\tCtrl+F", lambda: page().find_bar.show_bar(False))
+        editor_menu.addAction(t("edit.replace") + "\tCtrl+H", lambda: page().find_bar.show_bar(True))
+        editor_menu.addAction(t("edit.comment") + "\tCtrl+/", lambda: page().editor.toggle_comment())
+        editor_menu.addAction(t("edit.format") + "\tCtrl+Shift+F", lambda: page().editor.format_sql())
+        self.editor_button.setMenu(editor_menu)
         for button in (self.run_button, self.run_line_button, self.stop_button, open_button,
                        save_button, save_as_button, self.favorite_button):
             bar.addWidget(button)
+        bar.addWidget(self.editor_button)
         bar.addWidget(self.progress)
         bar.addWidget(self.elapsed_label)
         bar.addStretch()
