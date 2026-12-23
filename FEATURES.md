@@ -2,38 +2,76 @@
 
 Sunumda kanıt olarak kullanılır. Biten her özellik `[x]` ile işaretlenir; yanında nasıl deneneceği (menü yolu / kısayol) yazılır.
 
+Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py sample_data/demo.db`
+
 ## Faz 1 — Çekirdek (P0)
 
-- [ ] **F01** Yeni / Aç / Kapat, son açılan dosyalar
-- [ ] **F02** Write Changes / Revert Changes
-- [ ] **F03** Database Structure sekmesi
-- [ ] **F04** Create Table diyaloğu
-- [ ] **F05** Modify Table
-- [ ] **F06** Silme (tablo/view/index/trigger)
-- [ ] **F07** Create Index diyaloğu
-- [ ] **F08** Browse Data sekmesi
-- [ ] **F09** Execute SQL sekmesi
-- [ ] **F10** Edit Pragmas sekmesi
-- [ ] **F11** DB Schema ve SQL Log panelleri
-- [ ] **F12** Edit Cell paneli
-- [ ] **F13** CSV içe/dışa aktarma
-- [ ] **F14** SQL dump içe/dışa aktarma
-- [ ] **F15** Araçlar menüsü (VACUUM, Integrity Check, Foreign Key Check)
+- [x] **F01** Yeni / Aç / Kapat, son açılan dosyalar
+  - *Dosya > Yeni Veritabanı* (`Ctrl+N`), *Dosya > Veritabanı Aç* (`Ctrl+O`), *Dosya > Veritabanını Kapat* (`Ctrl+W` / `Ctrl+F4`)
+  - *Dosya > Son Açılanlar*: son 10 dosya (QSettings), "Listeyi temizle"
+  - Komut satırı: `python main.py dosya.db`
+  - Pencereye sürükle-bırak: `.db` açar, `.sql` SQL sekmesinde açar, `.csv` içe aktarma sihirbazını başlatır
+- [x] **F02** Write Changes / Revert Changes
+  - *Dosya > Değişiklikleri Yaz* (`Ctrl+S`) ve *Değişiklikleri Geri Al* (araç çubuğunda da var)
+  - Tüm değişiklikler tek transaction içinde; kaydedilmemiş değişiklik varsa başlıkta `*`, kapatırken / başka dosya açarken Kaydet–Vazgeç–İptal sorusu
+  - SQL sekmesinde elle yazılan `BEGIN`/`COMMIT` da durumu doğru günceller
+- [x] **F03** Database Structure sekmesi
+  - *Veritabanı Yapısı* sekmesi: Tablolar / Görünümler / İndeksler / Tetikleyiciler ağacı; sütun adı, tipi ve CREATE ifadesi
+  - Sağ tık: Veriyi gözat, Tabloyu değiştir, İndeks oluştur, Sil, CREATE ifadesini kopyala; çift tık → Browse Data
+- [x] **F04** Create Table diyaloğu
+  - *Düzen > Tablo Oluştur* veya Yapı sekmesindeki **Tablo Oluştur** butonu
+  - Sütun ızgarası: Ad, Tür (açılır liste), NN, PK, AI, U, Varsayılan, CHECK, Yabancı anahtar (`tablo(sütun)`), WITHOUT ROWID
+  - **Canlı SQL önizleme**, alan ekle/kaldır, yukarı/aşağı taşı, hatalı tanımda OK kapalı ve hata mesajı
+- [x] **F05** Modify Table
+  - Yapı sekmesinde tablo seç → **Tabloyu Değiştir** (veya sağ tık)
+  - Yeniden adlandırma, sütun ekle/yeniden adlandır/sil `ALTER TABLE` ile; tip değişikliği, sıralama, kısıt değişikliği gibi diğer durumlarda SQLite'ın "yeni tablo → kopyala → eskisini sil → yeniden adlandır" yöntemi (indeks ve tetikleyiciler geri yüklenir, savepoint içinde, Geri Al ile geri alınabilir)
+- [x] **F06** Silme (tablo/view/index/trigger)
+  - Yapı sekmesi → **Sil** butonu, sağ tık "Sil" veya *Düzen > Nesneyi Sil*; onay diyaloğu ile
+- [x] **F07** Create Index diyaloğu
+  - *Düzen > İndeks Oluştur* / Yapı sekmesi **İndeks Oluştur**: tablo, sütunlar (işaretle), ASC/DESC, UNIQUE, kısmi indeks koşulu (WHERE), SQL önizleme
+- [x] **F08** Browse Data sekmesi
+  - *Veriyi Gözat* sekmesi: tablo seçici; 1000'lik parçalarla **lazy loading** (`siparis_detaylari` tablosunda kaydırarak görülebilir)
+  - Hücreye çift tıklayıp düzenleme; NULL gri-italik; BLOB `Görüntü (n bayt)` + küçük resim
+  - **Yeni kayıt** / **Kaydı sil** butonları; başlığa tıklayarak sıralama (SQL `ORDER BY`)
+  - **Sütun başına filtre satırı**: `abc` (içerir), `=abc`, `>10`, `<=5`, `<>3`, `10~20` (arasında), `NULL`, `NOT NULL` (SQL `WHERE`)
+  - Satır sayısı sekmede ve durum çubuğunda; görünümler (view) salt okunur; `Ctrl+C` seçili hücreleri kopyalar; `F5` yeniler
+- [x] **F09** Execute SQL sekmesi
+  - *SQL Çalıştır* sekmesi: sözdizimi renklendirme + satır numarası + geçerli satır vurgusu
+  - `F5` / `Ctrl+Return` / `Ctrl+R` tümünü (veya seçimi), `Shift+F5` seçili/geçerli satırı çalıştırır
+  - Sonuç ızgarası + mesaj paneli (dönen/etkilenen satır, süre ms, hata ve hatanın olduğu satır kırmızı vurgulanır)
+  - **Çoklu SQL sekmesi** (`+` butonu veya `Ctrl+T`), **SQL aç / Kaydet / Farklı kaydet** (.sql), **Sonucu CSV'ye aktar**
+- [x] **F10** Edit Pragmas sekmesi
+  - *Pragma Düzenle* sekmesi: foreign_keys, journal_mode, synchronous, user_version, cache_size, auto_vacuum, encoding (salt okunur), page_size (salt okunur); **Kaydet** / **Geri al**
+  - Transaction içinde çalışmayan pragmalar için önce "değişiklikler yazılsın mı?" sorulur
+- [x] **F11** DB Schema ve SQL Log panelleri
+  - *Görünüm* menüsünden açılıp kapanır. **DB Şeması**: salt okunur ağaç (sütunlar ve tipleri, PK işareti)
+  - **SQL Günlüğü**: "Kullanıcı" / "Uygulama" / "Tümü" filtresi, milisaniyeli zaman damgası, hatalar işaretli; Temizle
+- [x] **F12** Edit Cell paneli
+  - **Hücre Düzenle** paneli: Browse Data'da seçili hücre; Metin / Hex / Görüntü modları (BLOB görüntü önizleme, `urunler.gorsel`)
+  - **Uygula** (`Ctrl+Return`), **NULL yap**, **Dosyadan içe aktar**, **Dosyaya dışa aktar**
+- [x] **F13** CSV içe/dışa aktarma
+  - *Dosya > İçe Aktar > CSV dosyasından tablo*: başlık satırı, ayraç (otomatik tahmin), tırnak, kodlama (UTF-8, UTF-8-BOM, cp1254, latin-1), boşları NULL say, canlı önizleme, yeni tablo (tip tahmini) veya mevcut tabloya ekleme
+  - *Dosya > Dışa Aktar > Tabloyu CSV olarak*: tablo/görünüm, ayraç, tırnak, kodlama, satır sonu; sorgu sonucu için SQL sekmesindeki **Sonucu CSV'ye aktar**
+- [x] **F14** SQL dump içe/dışa aktarma
+  - *Dosya > Dışa Aktar > Veritabanını SQL dosyası olarak*: tüm tablolar veya seçili tablolar; şema+veri / yalnızca şema / yalnızca veri; indeks/tetikleyici/görünümleri dahil etme
+  - *Dosya > İçe Aktar > SQL dosyasından veritabanı*: ifade ifade çalıştırılır (executescript yok), hata olursa satır numarası bildirilir ve tüm içe aktarma geri alınır; açık DB yoksa yeni DB oluşturur
+- [x] **F15** Araçlar menüsü
+  - *Araçlar > Veritabanını Sıkıştır (VACUUM)* (önce/sonra dosya boyutu), *Bütünlük Kontrolü*, *Yabancı Anahtar Kontrolü* — sonuçlar diyalogda
 
 ## Faz 2 — Farklılaştırıcılar (P1)
 
 - [ ] **F16** Plot paneli
 - [ ] **F17** Ek export formatları (JSON, Markdown, HTML, INSERT olarak kopyala)
 - [ ] **F18** Koyu / Açık tema
-- [ ] **F19** Sorgu geçmişi ve favoriler
+- [ ] **F19** Sorgu geçmişi ve favoriler *(core hazır: `app/core/history.py`; arayüz yok)*
 - [ ] **F20** SQL otomatik tamamlama
 - [ ] **F21** Editör geliştirmeleri (Bul/Değiştir, yorum satırı, biçimlendirme)
 - [ ] **F22** ER Diyagramı
 - [ ] **F23** EXPLAIN QUERY PLAN görünümü
 - [ ] **F24** Arka planda sorgu + İptal
 - [ ] **F25** Veritabanı istatistikleri
-- [ ] **F26** TR / EN dil seçimi
-- [ ] **F27** Klavye kısayolları & Yardım
+- [ ] **F26** TR / EN dil seçimi *(tüm metinler zaten `app/ui/i18n.py`'de TR+EN; menü yok)*
+- [ ] **F27** Klavye kısayolları & Yardım *(basit Hakkında diyaloğu var)*
 
 ## Faz 3 — Cila ve Sunum Hazırlığı (P2)
 
