@@ -10,3 +10,4 @@ QHeaderView::section { background-color: #34373c; color: #e3e3e3; border: 0;
                        padding: 3px; }
 QTableView { gridline-color: #3b3e44; }
 QMenu::separator { height: 1px; background: #4a4d53; margin: 4px 8px; }
+QWidget#activeBrowsePane { border: 2px solid #3d7bd9; border-radius: 4px; }

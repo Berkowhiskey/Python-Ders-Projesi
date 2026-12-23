@@ -137,7 +137,10 @@ def run_smoke_test(window, app: QApplication, db_path: str | None) -> None:
             from app.ui.preferences import current as current_preferences
 
             assert fake_data.insert_fake_rows(db, tables[0], 20) > 0, "no test data inserted"
-            window.browse_tab.edit_format_rules  # noqa: B018 - attribute exists
+            window.new_browse_pane()
+            app.processEvents()
+            assert len(window.browse_area.panes()) == 2, "second browse pane missing"
+            window.browse_area.panes()[1].close_requested.emit()
             from app.ui.dialogs.help_dialogs import AboutDialog, ShortcutsDialog
 
             for help_dialog in (ShortcutsDialog(window), AboutDialog(window),

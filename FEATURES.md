@@ -126,5 +126,7 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - *Araçlar > Test Verisi Üret…* (veya Veriyi Gözat ızgarasında sağ tık): tablo + satır sayısı (1–100.000), canlı **önizleme**
   - Sütun adı/tipinden gerçekçi Türkçe veri: ad, soyad, şehir, e-posta (aynı satırdaki ada göre), telefon, adres, tarih, fiyat, adet, durum…
   - INTEGER PRIMARY KEY otomatik; **yabancı anahtarlar** üst tablodaki mevcut değerlerden; UNIQUE/CHECK'i bozan satırlar atlanıp yeniden üretilir; Geri Al ile geri alınabilir
-- [ ] **F31** Çoklu Browse sekmesi
+- [x] **F31** Çoklu Browse sekmesi
+  - *Veriyi Gözat* → **+ Yeni panel** (veya *Görünüm > Yeni Gözat paneli*, `Ctrl+Shift+B`): en fazla 4 tabloyu **yan yana** gezme; *Yatay / dikey* ile alt alta dizme; ✕ ile kapatma
+  - Her panelin kendi filtresi, sıralaması ve koşullu biçimi var; tıklanan panel **etkin panel** olur (mavi çerçeve) ve Hücre Düzenle / Grafik onu kullanır; şema ve veri değişiklikleri tüm panellere yansır
 - [ ] **F32** README, FEATURES.md, DEMO.md

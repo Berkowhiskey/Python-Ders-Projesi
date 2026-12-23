@@ -12,11 +12,11 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
-    QHBoxLayout,
     QLabel,
     QMessageBox,
-    QPushButton,
+    QSizePolicy,
     QTableView,
+    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -42,38 +42,45 @@ class BrowseTab(QWidget):
 
     current_cell_changed = Signal(object, bool)  # value, editable
     fake_data_requested = Signal(str)  # table name
+    close_requested = Signal()  # extra panes of the Browse area (F31)
     cell_cleared = Signal()
     status_message = Signal(str)
 
-    def __init__(self, db: DatabaseManager, parent: QWidget | None = None) -> None:
+    def __init__(self, db: DatabaseManager, parent: QWidget | None = None,
+                 closable: bool = False) -> None:
         super().__init__(parent)
         self._db = db
         layout = QVBoxLayout(self)
-        bar = QHBoxLayout()
-        bar.addWidget(QLabel(t("browse.table")))
+        layout.setContentsMargins(2, 2, 2, 2)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # a toolbar (not a row of buttons) so narrow side-by-side panes get a » overflow menu
+        bar = QToolBar()
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        bar.addWidget(QLabel(t("browse.table") + " "))
         self.table_combo = QComboBox()
-        self.table_combo.setMinimumWidth(220)
+        self.table_combo.setMinimumWidth(150)
+        self.table_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.table_combo.currentIndexChanged.connect(self._on_table_changed)
         bar.addWidget(self.table_combo)
-        self.refresh_button = QPushButton(t("browse.refresh"))
-        self.refresh_button.setToolTip("F5")
-        self.clear_filters_button = QPushButton(t("browse.clear_filters"))
-        self.insert_button = QPushButton(t("browse.insert"))
-        self.delete_button = QPushButton(t("browse.delete"))
-        self.format_button = QPushButton(t("cf.button"))
+        bar.addSeparator()
+        self.refresh_button = bar.addAction(t("browse.refresh"), self.reload)
+        self.refresh_button.setToolTip(t("browse.refresh") + " (F5)")
+        self.clear_filters_button = bar.addAction(t("browse.clear_filters"),
+                                                  self._on_clear_filters_clicked)
+        self.insert_button = bar.addAction(t("browse.insert"), self._on_insert_clicked)
+        self.delete_button = bar.addAction(t("browse.delete"), self._on_delete_clicked)
+        self.format_button = bar.addAction(t("cf.button"), self.edit_format_rules)
         self.format_button.setToolTip(t("cf.tip"))
-        self.format_button.clicked.connect(self.edit_format_rules)
-        self.refresh_button.clicked.connect(self.reload)
-        self.clear_filters_button.clicked.connect(self._on_clear_filters_clicked)
-        self.insert_button.clicked.connect(self._on_insert_clicked)
-        self.delete_button.clicked.connect(self._on_delete_clicked)
-        for button in (self.refresh_button, self.clear_filters_button, self.insert_button,
-                       self.delete_button, self.format_button):
-            bar.addWidget(button)
-        bar.addStretch()
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(spacer)
         self.count_label = QLabel()
         bar.addWidget(self.count_label)
-        layout.addLayout(bar)
+        if closable:
+            close_action = bar.addAction("✕", self.close_requested.emit)
+            close_action.setToolTip(t("browse.close_pane"))
+        self.toolbar = bar
+        layout.addWidget(bar)
 
         prefs = preferences.current()
         self.model = SqliteTableModel(db, self, prefs.chunk_size, prefs.null_text)

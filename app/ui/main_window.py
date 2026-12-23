@@ -29,6 +29,7 @@ from app.ui.i18n import load_language, t
 from app.ui.main_actions import DatabaseActionsMixin
 from app.ui.main_features import FeaturesMixin
 from app.ui.main_menus import MenuMixin
+from app.ui.tabs.browse_area import BrowseArea
 from app.ui.tabs.browse_tab import BrowseTab
 from app.ui.tabs.er_tab import ErTab
 from app.ui.tabs.pragmas_tab import PragmasTab
@@ -64,12 +65,13 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
 
         self.tabs = QTabWidget()
         self.structure_tab = StructureTab(self.db)
-        self.browse_tab = BrowseTab(self.db)
+        self.browse_area = BrowseArea(self.db)
+        self._cell_pane: BrowseTab = self.browse_area.primary
         self.pragmas_tab = PragmasTab(self.db)
         self.sql_tab = SqlTab(self.db)
         self.er_tab = ErTab(self.db)
         self.tabs.addTab(self.structure_tab, t("tab.structure"))
-        self.tabs.addTab(self.browse_tab, t("tab.browse"))
+        self.tabs.addTab(self.browse_area, t("tab.browse"))
         self.tabs.addTab(self.pragmas_tab, t("tab.pragmas"))
         self.tabs.addTab(self.sql_tab, t("tab.sql"))
         self.tabs.addTab(self.er_tab, t("tab.er"))
@@ -119,11 +121,10 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         st.delete_requested.connect(self.delete_object)
         st.create_table_requested.connect(self.create_table)
         st.create_index_requested.connect(self.create_index)
-        self.browse_tab.current_cell_changed.connect(self.edit_cell_dock.set_value)
-        self.browse_tab.cell_cleared.connect(self.edit_cell_dock.clear)
-        self.browse_tab.fake_data_requested.connect(self.generate_test_data)
-        self.browse_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
-        self.edit_cell_dock.value_applied.connect(self.browse_tab.apply_cell_value)
+        self._connect_pane(self.browse_area.primary)
+        self.browse_area.pane_added.connect(self._connect_pane)
+        self.browse_area.active_changed.connect(lambda _p: self._on_active_pane_changed())
+        self.edit_cell_dock.value_applied.connect(lambda v: self._cell_pane.apply_cell_value(v))
         self.pragmas_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         self.sql_tab.executed.connect(self._on_sql_executed)
         self.sql_tab.export_result_requested.connect(self.export_result)
@@ -132,7 +133,6 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         self.sql_tab.running_changed.connect(self._set_busy)
         self.sql_tab.favorite_requested.connect(self.save_favorite)
         self.history_dock.sql_requested.connect(self.open_sql_text)
-        self.browse_tab.model.modelReset.connect(lambda: self.plot_dock.source_changed("browse"))
         self.sql_tab.executed.connect(lambda _r: self.plot_dock.source_changed("sql"))
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self.er_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
@@ -145,7 +145,8 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
             return
         self.structure_tab.refresh()
         self.schema_dock.refresh()
-        self.browse_tab.refresh_tables()
+        for pane in self.browse_area.panes():
+            pane.refresh_tables()
         self.pragmas_tab.refresh()
         self.er_tab.schema_changed()
         self._update_completion()
@@ -185,16 +186,56 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
                 self._refresh_schema()
         self._update_state()
 
+    # ------------------------------------------------------------------ browse panes (F31)
+    @property
+    def browse_tab(self) -> BrowseTab:
+        """The active Browse Data pane."""
+        return self.browse_area.active_pane()
+
+    def _connect_pane(self, pane: BrowseTab) -> None:
+        pane.current_cell_changed.connect(
+            lambda value, editable, p=pane: self._on_pane_cell(p, value, editable))
+        pane.cell_cleared.connect(lambda p=pane: self._on_pane_cleared(p))
+        pane.fake_data_requested.connect(self.generate_test_data)
+        pane.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
+        pane.model.modelReset.connect(
+            lambda p=pane: p is self.browse_tab and self.plot_dock.source_changed("browse"))
+        prefs = preferences.current()
+        pane.model.set_display_options(prefs.chunk_size, prefs.null_text)
+
+    def _on_pane_cell(self, pane: BrowseTab, value, editable: bool) -> None:
+        self._cell_pane = pane
+        self.edit_cell_dock.set_value(value, editable)
+
+    def _on_pane_cleared(self, pane: BrowseTab) -> None:
+        if pane is self._cell_pane:
+            self.edit_cell_dock.clear()
+
+    def _on_active_pane_changed(self) -> None:
+        if self.plot_dock.isVisible():
+            self.plot_dock.source_changed("browse")
+
+    def reload_browse_panes(self) -> None:
+        """Re-read every Browse pane (after SQL writes or Revert)."""
+        for pane in self.browse_area.panes():
+            pane.reload()
+
+    def new_browse_pane(self) -> None:
+        """View > New Browse pane: open another table side by side."""
+        self.tabs.setCurrentWidget(self.browse_area)
+        if self.browse_area.add_pane() is None:
+            self.statusBar().showMessage(t("browse.max_panes"), 4000)
+
     def _on_tab_changed(self, _index: int) -> None:
         current = self.tabs.currentWidget()
         if current is self.er_tab:
             self.er_tab.ensure_built()
-        if self.plot_dock.isVisible() and current in (self.browse_tab, self.sql_tab):
-            self.plot_dock.set_source("browse" if current is self.browse_tab else "sql")
+        if self.plot_dock.isVisible() and current in (self.browse_area, self.sql_tab):
+            self.plot_dock.set_source("browse" if current is self.browse_area else "sql")
 
     def _on_sql_executed(self, result) -> None:
         if result.had_write and not result.had_ddl:
-            self.browse_tab.reload()
+            self.reload_browse_panes()
         self._update_state()
 
     # ------------------------------------------------------------------ file handling
@@ -289,7 +330,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
                 self.db.rollback()
             except sqlite3.Error as exc:
                 self.show_error(exc)
-            self.browse_tab.reload()
+            self.reload_browse_panes()
             self.statusBar().showMessage(t("status.reverted"), 4000)
 
     def _last_dir(self, filename: str = "") -> str:

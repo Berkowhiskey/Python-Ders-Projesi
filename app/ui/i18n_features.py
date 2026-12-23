@@ -276,6 +276,19 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
                             "{tables}"),
     "fake.done": ("{n} test satırı '{table}' tablosuna eklendi (Yaz ile kalıcı olur).",
                   "{n} test rows added to '{table}' (Write Changes makes them permanent)."),
+    # F31 browse panes
+    "browse.new_pane": ("Yeni panel", "New pane"),
+    "browse.new_pane_tip": ("Başka bir tabloyu yan yana göster (Ctrl+Shift+B, en fazla 4)",
+                            "Show another table side by side (Ctrl+Shift+B, up to 4)"),
+    "browse.orientation": ("Yatay / dikey", "Horizontal / vertical"),
+    "browse.orientation_tip": ("Panelleri yan yana veya alt alta diz",
+                               "Arrange the panes side by side or one above the other"),
+    "browse.close_pane": ("Bu paneli kapat", "Close this pane"),
+    "browse.active_pane": ("Etkin panel: {n} / {total} (Hücre Düzenle ve Grafik bu paneli "
+                           "kullanır)", "Active pane: {n} of {total} (Edit Cell and Plot use "
+                           "this pane)"),
+    "browse.max_panes": ("En fazla 4 Gözat paneli açılabilir.", "At most 4 Browse panes."),
+    "act.new_pane": ("Yeni Gözat paneli", "New Browse pane"),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

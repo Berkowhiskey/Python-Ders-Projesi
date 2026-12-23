@@ -4,3 +4,4 @@ QLabel#hintLabel { color: #707070; }
 QToolBar { spacing: 3px; }
 QTabBar::tab:selected { font-weight: bold; }
 QDockWidget::title { padding: 4px; background: #e9ecf1; }
+QWidget#activeBrowsePane { border: 2px solid #3d6fb6; border-radius: 4px; }

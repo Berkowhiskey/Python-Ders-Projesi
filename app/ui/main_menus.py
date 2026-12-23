@@ -74,6 +74,7 @@ class MenuMixin:
             self.tab_actions.append(action)
         self.er_action = self._action("act.er_diagram", self.show_er_diagram)
         self.stats_action = self._action("act.stats", self.show_stats)
+        self.new_pane_action = self._action("act.new_pane", self.new_browse_pane, "Ctrl+Shift+B")
         self.fake_data_action = self._action("act.fake_data", lambda: self.generate_test_data())
         self.db_actions = [
             self.close_action, self.import_csv_action, self.export_csv_action,
@@ -81,6 +82,7 @@ class MenuMixin:
             self.delete_object_action, self.create_index_action, self.vacuum_action,
             self.integrity_action, self.fk_check_action, self.import_json_action,
             *self.export_format_actions, self.stats_action, self.fake_data_action,
+            self.new_pane_action,
         ]
 
     def _create_menus(self) -> None:
@@ -120,6 +122,8 @@ class MenuMixin:
         for dock in (self.edit_cell_dock, self.schema_dock, self.sql_log_dock,
                      self.history_dock, self.plot_dock):
             view_menu.addAction(dock.toggleViewAction())
+        view_menu.addSeparator()
+        view_menu.addAction(self.new_pane_action)
         view_menu.addSeparator()
         theme_menu = view_menu.addMenu(t("menu.theme"))
         self.theme_group = QActionGroup(self)

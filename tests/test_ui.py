@@ -501,7 +501,7 @@ def test_background_query_and_cancel(window, qapp):
                              "SELECT COUNT(*) FROM c;")
     tab.run_all()
     assert tab.is_running() and tab.stop_button.isEnabled() and not tab.run_button.isEnabled()
-    assert not window.tabs.isTabEnabled(window.tabs.indexOf(window.browse_tab))
+    assert not window.tabs.isTabEnabled(window.tabs.indexOf(window.browse_area))
     assert not window.write_action.isEnabled() and not window.open_action.isEnabled()
     end = time.monotonic() + 0.3
     while time.monotonic() < end:  # the event loop keeps running meanwhile
@@ -514,7 +514,7 @@ def test_background_query_and_cancel(window, qapp):
     assert "interrupt" in page.messages.toPlainText().lower()
     assert "iptal" in page.messages.toPlainText().lower()
     assert page.editor._error_line is None
-    assert window.tabs.isTabEnabled(window.tabs.indexOf(window.browse_tab))
+    assert window.tabs.isTabEnabled(window.tabs.indexOf(window.browse_area))
     assert window.write_action.isEnabled()  # the earlier changes are still pending
     assert window.db.fetchone("SELECT COUNT(*) FROM arka") == (1,)
 
@@ -786,7 +786,7 @@ def test_help_dialogs_and_tab_shortcuts(window, qapp, monkeypatch):
     window.tab_actions[4].trigger()
     assert window.tabs.currentWidget() is window.er_tab
     window.tab_actions[1].trigger()
-    assert window.tabs.currentWidget() is window.browse_tab
+    assert window.tabs.currentWidget() is window.browse_area
 
 
 def test_conditional_formatting(window, qapp, monkeypatch):
@@ -891,3 +891,45 @@ def test_generate_test_data(window, qapp, monkeypatch):
                            "CREATE TABLE cocuk (eid INTEGER NOT NULL REFERENCES ebeveyn(id))")
     dialog = FakeDataDialog(window.db, ["cocuk"], "cocuk", window)
     assert not dialog.ok_button.isEnabled() and "ebeveyn" in dialog.plan_label.text()
+
+
+def test_multiple_browse_panes(window, qapp):
+    area = window.browse_area
+    window.browse_table("urunler")
+    primary = area.primary
+    window.new_browse_pane()
+    assert len(area.panes()) == 2
+    second = area.panes()[1]
+    assert window.browse_tab is second  # a new pane becomes active
+    assert second.current_table() and second.current_table() != "urunler"
+    assert "2 / 2" in area.active_label.text()
+    window.browse_table("kategoriler")  # goes to the active pane
+    assert second.current_table() == "kategoriler" and primary.current_table() == "urunler"
+
+    # Edit Cell writes into the pane whose cell was selected
+    second.select_cell(0, 1)
+    qapp.processEvents()
+    area.set_active(primary)
+    window.edit_cell_dock.value_applied.emit("Yeni Kategori")
+    assert window.db.fetchone("SELECT ad FROM kategoriler WHERE id = 1") == ("Yeni Kategori",)
+
+    # schema changes and SQL writes reach every pane
+    window.sql_tab.run_sql("CREATE TABLE panel_testi (x)")
+    qapp.processEvents()
+    assert all(p.table_combo.findText("panel_testi") >= 0 for p in area.panes())
+    window.sql_tab.run_sql("UPDATE urunler SET ad = 'Değişti' WHERE id = 1")
+    qapp.processEvents()
+    col = primary.model.columns.index("ad")
+    assert primary.model.value(0, col) == "Değişti"
+
+    for _ in range(5):
+        window.new_browse_pane()
+    assert len(area.panes()) == 4 and not area.add_button.isEnabled()
+    area.toggle_orientation()
+    assert area.splitter.orientation() == Qt.Orientation.Vertical
+    for pane in area.panes()[1:]:
+        pane.close_requested.emit()
+    qapp.processEvents()
+    assert area.panes() == [primary] and window.browse_tab is primary
+    area.close_pane(primary)  # the primary pane cannot be closed
+    assert area.panes() == [primary]

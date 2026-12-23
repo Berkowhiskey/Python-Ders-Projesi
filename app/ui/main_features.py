@@ -168,7 +168,8 @@ class FeaturesMixin:
         self.apply_ui_font(prefs)
         for editor in self.findChildren(SqlEditor):
             editor.set_font_size(prefs.editor_font_size)
-        self.browse_tab.model.set_display_options(prefs.chunk_size, prefs.null_text)
+        for pane in self.browse_area.panes():
+            pane.model.set_display_options(prefs.chunk_size, prefs.null_text)
         for page in self.sql_tab.pages():
             page.result_model.null_text = prefs.null_text
             page.result_view.viewport().update()

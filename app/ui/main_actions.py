@@ -42,8 +42,8 @@ class DatabaseActionsMixin:
     # ------------------------------------------------------------------ structure
     def browse_table(self, name: str) -> None:
         """Show a table in Browse Data."""
-        self.browse_tab.select_table(name)
         self.tabs.setCurrentIndex(TAB_BROWSE)
+        self.browse_tab.select_table(name)
 
     def create_table(self) -> None:
         """Edit > Create Table."""
