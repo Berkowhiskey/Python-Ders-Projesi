@@ -6,7 +6,7 @@ import sqlite3
 from typing import Any
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, Qt, Signal
-from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from app.core import schema
 from app.core.database import DatabaseManager
 from app.ui.i18n import t
-from app.ui.models.cell_format import is_blob
+from app.ui.widgets.grid_copy import copy_as_tsv, install_copy_menu
 from app.ui.models.sqlite_table_model import SqliteTableModel
 from app.ui.widgets.filter_header import FilterHeader
 
@@ -81,6 +81,7 @@ class BrowseTab(QWidget):
         self.view.selectionModel().currentChanged.connect(self._on_current_changed)
         self.header.filters_changed.connect(self._on_filters_changed)
         layout.addWidget(self.view)
+        install_copy_menu(self.view, lambda: self.current_table() or "table")
         copy = QShortcut(QKeySequence.StandardKey.Copy, self.view, self._copy_selection)
         copy.setContext(Qt.ShortcutContext.WidgetShortcut)
         refresh = QShortcut(QKeySequence(Qt.Key.Key_F5), self, self.reload)
@@ -226,16 +227,7 @@ class BrowseTab(QWidget):
         QMessageBox.critical(self, t("app.error"), message)
 
     def _copy_selection(self) -> None:
-        indexes = sorted(self.view.selectionModel().selectedIndexes(),
-                         key=lambda i: (i.row(), i.column()))
-        if not indexes:
-            return
-        lines: dict[int, list[str]] = {}
-        for index in indexes:
-            value = self.model.value(index.row(), index.column())
-            text = "" if value is None else ("<BLOB>" if is_blob(value) else str(value))
-            lines.setdefault(index.row(), []).append(text)
-        QGuiApplication.clipboard().setText("\n".join("\t".join(v) for v in lines.values()))
+        copy_as_tsv(self.view)
 
     def select_cell(self, row: int, column: int) -> None:
         """Programmatically select a cell (used by tests / smoke test)."""

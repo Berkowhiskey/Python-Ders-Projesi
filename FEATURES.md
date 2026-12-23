@@ -61,7 +61,11 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 ## Faz 2 — Farklılaştırıcılar (P1)
 
 - [ ] **F16** Plot paneli
-- [ ] **F17** Ek export formatları (JSON, Markdown, HTML, INSERT olarak kopyala)
+- [x] **F17** Ek export formatları (JSON, Markdown, HTML, INSERT olarak kopyala)
+  - *Dosya > Dışa Aktar > Tabloyu JSON / Markdown / HTML olarak*: tablo veya görünüm, satırlar parça parça akıtılır; HTML stilli tek sayfa, BLOB'lar JSON'da base64
+  - *Dosya > İçe Aktar > JSON dosyasından tablo*: nesne dizisi (veya `{"ad": [...]}`) → yeni tablo (tip tahmini) ya da mevcut tabloya eşleşen sütunlarla ekleme; `.json` sürükle-bırak
+  - SQL sekmesi **Sonucu dışa aktar ▾**: CSV / JSON / Markdown / HTML
+  - Izgaralarda sağ tık (Veriyi Gözat ve SQL sonucu): **Kopyala**, **INSERT ifadesi olarak kopyala**, **Markdown tablosu olarak kopyala** (seçili satır × sütunlar)
 - [x] **F18** Koyu / Açık tema
   - *Görünüm > Tema > Açık / Koyu*: anında geçiş, tercih QSettings'te saklanır (açılışta uygulanır)
   - Fusion paleti + `app/resources/themes/light.qss` / `dark.qss`; SQL editör renk şeması, ER diyagramı ve hata/ipucu etiketleri de temaya uyar

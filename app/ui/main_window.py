@@ -25,6 +25,7 @@ from app.core.history import QueryHistory, default_history_path
 from app.ui.app_settings import settings
 from app.ui.db_signals import DbSignals
 from app.ui.i18n import load_language, t
+from app.ui.format_actions import FormatActionsMixin
 from app.ui.main_actions import DatabaseActionsMixin
 from app.ui.main_menus import MenuMixin
 from app.ui import theme
@@ -44,7 +45,7 @@ DB_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".db3", ".s3db", ".sl3"}
 TAB_STRUCTURE, TAB_BROWSE, TAB_PRAGMAS, TAB_SQL, TAB_ER = range(5)
 
 
-class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
+class MainWindow(MenuMixin, FormatActionsMixin, DatabaseActionsMixin, QMainWindow):
     """The PyDB Browser main window."""
 
     def __init__(self) -> None:
@@ -117,7 +118,7 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
         self.edit_cell_dock.value_applied.connect(self.browse_tab.apply_cell_value)
         self.pragmas_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         self.sql_tab.executed.connect(self._on_sql_executed)
-        self.sql_tab.export_result_requested.connect(self.export_query_result)
+        self.sql_tab.export_result_requested.connect(self.export_result)
         self.er_tab.browse_requested.connect(self.browse_table)
         self.sql_tab.query_run.connect(self._on_query_run)
         self.sql_tab.running_changed.connect(self._set_busy)
@@ -363,6 +364,8 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
             self.sql_tab.open_file(path)
         elif suffix in (".csv", ".tsv", ".txt") and self.db.is_open:
             self.import_csv(str(path))
+        elif suffix == ".json" and self.db.is_open:
+            self.import_json(str(path))
         else:
             self.open_database(path)
 

@@ -48,6 +48,11 @@ class MenuMixin:
         self.import_sql_action = self._action("act.import_sql", self.import_sql)
         self.export_csv_action = self._action("act.export_csv", self.export_csv)
         self.export_sql_action = self._action("act.export_sql", self.export_sql)
+        self.import_json_action = self._action("act.import_json", lambda: self.import_json())
+        self.export_format_actions = [
+            self._action(f"act.export_{fmt}", lambda _c=False, f=fmt: self.export_table_format(f))
+            for fmt in ("json", "markdown", "html")
+        ]
         self.create_table_action = self._action("act.create_table", self.create_table,
                                                 None, sp.SP_FileDialogNewFolder)
         self.modify_table_action = self._action("act.modify_table", self.modify_selected_table)
@@ -63,7 +68,8 @@ class MenuMixin:
             self.close_action, self.import_csv_action, self.export_csv_action,
             self.export_sql_action, self.create_table_action, self.modify_table_action,
             self.delete_object_action, self.create_index_action, self.vacuum_action,
-            self.integrity_action, self.fk_check_action,
+            self.integrity_action, self.fk_check_action, self.import_json_action,
+            *self.export_format_actions,
         ]
 
     def _create_menus(self) -> None:
@@ -80,9 +86,13 @@ class MenuMixin:
         import_menu = file_menu.addMenu(t("menu.import"))
         import_menu.addAction(self.import_csv_action)
         import_menu.addAction(self.import_sql_action)
+        import_menu.addAction(self.import_json_action)
         export_menu = file_menu.addMenu(t("menu.export"))
         export_menu.addAction(self.export_csv_action)
         export_menu.addAction(self.export_sql_action)
+        export_menu.addSeparator()
+        for action in self.export_format_actions:
+            export_menu.addAction(action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
 

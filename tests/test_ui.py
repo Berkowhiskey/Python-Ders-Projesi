@@ -584,3 +584,53 @@ def test_query_plan_view(window, qapp):
     tab.run_sql("SELECT 2")
     assert page.result_tabs.currentWidget() is page.result_view
     page.show_result(ScriptResult())  # an empty result never crashes
+
+
+def test_extra_formats_and_copy_as(window, qapp, tmp_path, monkeypatch):
+    import json
+
+    from PySide6.QtCore import QItemSelectionModel
+    from PySide6.QtWidgets import QInputDialog
+
+    from app.ui.widgets.grid_copy import copy_as_insert, copy_as_markdown
+
+    out = {"path": ""}
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (out["path"], ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (out["path"], ""))
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *a, **k: ("kategoriler", True))
+    for fmt, name in (("json", "k.json"), ("markdown", "k.md"), ("html", "k")):
+        out["path"] = str(tmp_path / name)
+        window.export_table_format(fmt)
+    data = json.loads((tmp_path / "k.json").read_text(encoding="utf-8"))
+    assert len(data) == 6 and "ad" in data[0]
+    assert (tmp_path / "k.md").read_text(encoding="utf-8").startswith("| id |")
+    assert "<table>" in (tmp_path / "k.html").read_text(encoding="utf-8")  # suffix added
+
+    # query result as JSON, then import it back as a new table
+    window.sql_tab.run_sql("SELECT id, ad FROM urunler WHERE id <= 3")
+    out["path"] = str(tmp_path / "sonuc.json")
+    window.sql_tab._on_export_clicked("json")
+    assert len(json.loads((tmp_path / "sonuc.json").read_text(encoding="utf-8"))) == 3
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("json_ürünler", True))
+    window.import_json()
+    assert window.db.fetchone('SELECT COUNT(*) FROM "json_ürünler"') == (3,)
+    assert window.browse_tab.current_table() == "json_ürünler"
+    assert not window.errors
+
+    # copy the first two rows of two columns as INSERT / Markdown
+    view = window.browse_tab.view
+    model = view.model()
+    selection = view.selectionModel()
+    selection.clearSelection()
+    for row in (0, 1):
+        for col in (0, 1):
+            selection.select(model.index(row, col), QItemSelectionModel.SelectionFlag.Select)
+    copy_as_insert(view, window.browse_tab.current_table())
+    text = qapp.clipboard().text()
+    assert text.count("INSERT INTO \"json_ürünler\"") == 2 and '("id", "ad")' in text
+    window.db.execute(text.splitlines()[0].replace("VALUES (1,", "VALUES (99,"))
+    copy_as_markdown(window.sql_tab.current_page().result_view)  # nothing selected: no-op
+    page = window.sql_tab.current_page()
+    page.result_view.selectAll()
+    copy_as_markdown(page.result_view)
+    assert qapp.clipboard().text().startswith("| id | ad |")

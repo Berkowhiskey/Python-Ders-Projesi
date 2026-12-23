@@ -37,7 +37,7 @@ class SqlTab(QWidget):
     executed = Signal(object)  # ScriptResult
     query_run = Signal(str)  # SQL text about to be executed (for the history)
     favorite_requested = Signal(str)
-    export_result_requested = Signal(list, list)  # columns, rows
+    export_result_requested = Signal(str, list, list)  # format, columns, rows
     running_changed = Signal(bool)  # a background query started / finished
 
     def __init__(self, db: DatabaseManager, parent: QWidget | None = None) -> None:
@@ -64,7 +64,14 @@ class SqlTab(QWidget):
         open_button = QPushButton(t("sql.open"))
         save_button = QPushButton(t("sql.save"))
         save_as_button = QPushButton(t("sql.save_as"))
-        self.export_button = QPushButton(t("sql.export_result"))
+        self.export_button = QToolButton()
+        self.export_button.setText(t("sql.export_result_menu"))
+        self.export_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        export_menu = QMenu(self.export_button)
+        for fmt in ("csv", "json", "markdown", "html"):
+            export_menu.addAction(t(f"format.{fmt}"),
+                                  lambda f=fmt: self._on_export_clicked(f))
+        self.export_button.setMenu(export_menu)
         self.favorite_button = QPushButton("★ " + t("sql.save_favorite"))
         self.favorite_button.setToolTip(t("sql.save_favorite_tip"))
         self.favorite_button.clicked.connect(self._on_favorite_clicked)
@@ -73,7 +80,6 @@ class SqlTab(QWidget):
         open_button.clicked.connect(self._on_open_clicked)
         save_button.clicked.connect(lambda: self.save_current(save_as=False))
         save_as_button.clicked.connect(lambda: self.save_current(save_as=True))
-        self.export_button.clicked.connect(self._on_export_clicked)
         self.stop_button = QPushButton("■ " + t("sql.stop"))
         self.stop_button.setToolTip(t("sql.stop_tip"))
         self.stop_button.setEnabled(False)
@@ -393,9 +399,9 @@ class SqlTab(QWidget):
             worker.cancel()
             worker.wait(timeout_ms)
 
-    def _on_export_clicked(self) -> None:
+    def _on_export_clicked(self, fmt: str = "csv") -> None:
         model = self.current_page().result_model
         if not model.columns:
             QMessageBox.information(self, t("app.name"), t("sql.no_result"))
             return
-        self.export_result_requested.emit(model.columns, model.rows)
+        self.export_result_requested.emit(fmt, model.columns, model.rows)

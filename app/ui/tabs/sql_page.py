@@ -22,6 +22,7 @@ from app.ui.i18n import t
 
 from app.ui.models.query_result_model import QueryResultModel
 from app.ui.widgets.find_bar import FindBar
+from app.ui.widgets.grid_copy import copy_as_tsv, install_copy_menu
 from app.ui.widgets.sql_editor import SqlEditor
 
 
@@ -51,6 +52,10 @@ class SqlPage(QWidget):
         self.result_view = QTableView()
         self.result_view.setModel(self.result_model)
         self.result_view.verticalHeader().setDefaultSectionSize(24)
+        install_copy_menu(self.result_view, lambda: "query_result")
+        copy = QShortcut(QKeySequence.StandardKey.Copy, self.result_view,
+                         lambda: copy_as_tsv(self.result_view))
+        copy.setContext(Qt.ShortcutContext.WidgetShortcut)
         self.messages = QPlainTextEdit()
         self.messages.setReadOnly(True)
         self.messages.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
