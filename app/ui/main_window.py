@@ -6,24 +6,26 @@ import logging
 import sqlite3
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt, QTimer
-from PySide6.QtGui import QAction, QCloseEvent, QDragEnterEvent, QDropEvent, QKeySequence
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
-    QStyle,
     QTabWidget,
 )
 
 from app import APP_NAME, __version__
 from app.core.database import DatabaseManager
+from app.ui.app_settings import settings
 from app.ui.db_signals import DbSignals
 from app.ui.i18n import load_language, t
 from app.ui.main_actions import DatabaseActionsMixin
+from app.ui.main_menus import MenuMixin
 from app.ui.tabs.browse_tab import BrowseTab
+from app.ui.tabs.er_tab import ErTab
 from app.ui.tabs.pragmas_tab import PragmasTab
 from app.ui.tabs.sql_tab import SqlTab
 from app.ui.tabs.structure_tab import StructureTab
@@ -34,15 +36,10 @@ from app.ui.widgets.sql_log_dock import SqlLogDock
 log = logging.getLogger(__name__)
 MAX_RECENT = 10
 DB_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".db3", ".s3db", ".sl3"}
-TAB_STRUCTURE, TAB_BROWSE, TAB_PRAGMAS, TAB_SQL = range(4)
+TAB_STRUCTURE, TAB_BROWSE, TAB_PRAGMAS, TAB_SQL, TAB_ER = range(5)
 
 
-def settings() -> QSettings:
-    """Application settings store."""
-    return QSettings("PyDBBrowser", "PyDBBrowser")
-
-
-class MainWindow(DatabaseActionsMixin, QMainWindow):
+class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
     """The PyDB Browser main window."""
 
     def __init__(self) -> None:
@@ -58,10 +55,12 @@ class MainWindow(DatabaseActionsMixin, QMainWindow):
         self.browse_tab = BrowseTab(self.db)
         self.pragmas_tab = PragmasTab(self.db)
         self.sql_tab = SqlTab(self.db)
+        self.er_tab = ErTab(self.db)
         self.tabs.addTab(self.structure_tab, t("tab.structure"))
         self.tabs.addTab(self.browse_tab, t("tab.browse"))
         self.tabs.addTab(self.pragmas_tab, t("tab.pragmas"))
         self.tabs.addTab(self.sql_tab, t("tab.sql"))
+        self.tabs.addTab(self.er_tab, t("tab.er"))
         self.setCentralWidget(self.tabs)
 
         self.edit_cell_dock = EditCellDock(self)
@@ -92,105 +91,6 @@ class MainWindow(DatabaseActionsMixin, QMainWindow):
         self._refresh_schema()
         self._update_state()
 
-    # ------------------------------------------------------------------ UI setup
-    def _action(self, text_key: str, slot, shortcut=None, icon=None, tip_key=None) -> QAction:
-        action = QAction(t(text_key), self)
-        if shortcut is not None:
-            if isinstance(shortcut, list):
-                action.setShortcuts([QKeySequence(s) for s in shortcut])
-            else:
-                action.setShortcut(QKeySequence(shortcut))
-        if icon is not None:
-            action.setIcon(self.style().standardIcon(icon))
-        if tip_key:
-            action.setStatusTip(t(tip_key))
-        action.triggered.connect(slot)
-        return action
-
-    def _create_actions(self) -> None:
-        sp = QStyle.StandardPixmap
-        self.new_action = self._action("act.new", self.new_database, QKeySequence.StandardKey.New,
-                                       sp.SP_FileIcon, "tip.new")
-        self.open_action = self._action("act.open", self.open_database_dialog,
-                                        QKeySequence.StandardKey.Open, sp.SP_DialogOpenButton,
-                                        "tip.open")
-        self.close_action = self._action("act.close", self.close_database,
-                                         ["Ctrl+F4", "Ctrl+W"], sp.SP_DialogCloseButton)
-        self.write_action = self._action("act.write", self.write_changes,
-                                         QKeySequence.StandardKey.Save, sp.SP_DialogSaveButton,
-                                         "tip.write")
-        self.revert_action = self._action("act.revert", self.revert_changes, None,
-                                          sp.SP_DialogResetButton, "tip.revert")
-        self.quit_action = self._action("act.quit", self.close, QKeySequence.StandardKey.Quit)
-        self.import_csv_action = self._action("act.import_csv", self.import_csv)
-        self.import_sql_action = self._action("act.import_sql", self.import_sql)
-        self.export_csv_action = self._action("act.export_csv", self.export_csv)
-        self.export_sql_action = self._action("act.export_sql", self.export_sql)
-        self.create_table_action = self._action("act.create_table", self.create_table,
-                                                None, sp.SP_FileDialogNewFolder)
-        self.modify_table_action = self._action("act.modify_table", self.modify_selected_table)
-        self.delete_object_action = self._action("act.delete_object", self.delete_selected_object)
-        self.create_index_action = self._action("act.create_index",
-                                                lambda: self.create_index(""))
-        self.vacuum_action = self._action("act.vacuum", self.compact_database)
-        self.integrity_action = self._action("act.integrity", self.integrity_check)
-        self.fk_check_action = self._action("act.fk_check", self.foreign_key_check)
-        self.about_action = self._action("act.about", self.show_about)
-        self.db_actions = [
-            self.close_action, self.import_csv_action, self.export_csv_action,
-            self.export_sql_action, self.create_table_action, self.modify_table_action,
-            self.delete_object_action, self.create_index_action, self.vacuum_action,
-            self.integrity_action, self.fk_check_action,
-        ]
-
-    def _create_menus(self) -> None:
-        bar = self.menuBar()
-        file_menu = bar.addMenu(t("menu.file"))
-        for action in (self.new_action, self.open_action):
-            file_menu.addAction(action)
-        self.recent_menu = file_menu.addMenu(t("menu.recent"))
-        file_menu.addAction(self.close_action)
-        file_menu.addSeparator()
-        file_menu.addAction(self.write_action)
-        file_menu.addAction(self.revert_action)
-        file_menu.addSeparator()
-        import_menu = file_menu.addMenu(t("menu.import"))
-        import_menu.addAction(self.import_csv_action)
-        import_menu.addAction(self.import_sql_action)
-        export_menu = file_menu.addMenu(t("menu.export"))
-        export_menu.addAction(self.export_csv_action)
-        export_menu.addAction(self.export_sql_action)
-        file_menu.addSeparator()
-        file_menu.addAction(self.quit_action)
-
-        edit_menu = bar.addMenu(t("menu.edit"))
-        for action in (self.create_table_action, self.modify_table_action,
-                       self.delete_object_action):
-            edit_menu.addAction(action)
-        edit_menu.addSeparator()
-        edit_menu.addAction(self.create_index_action)
-
-        view_menu = bar.addMenu(t("menu.view"))
-        for dock in (self.edit_cell_dock, self.schema_dock, self.sql_log_dock):
-            view_menu.addAction(dock.toggleViewAction())
-
-        tools_menu = bar.addMenu(t("menu.tools"))
-        for action in (self.vacuum_action, self.integrity_action, self.fk_check_action):
-            tools_menu.addAction(action)
-
-        help_menu = bar.addMenu(t("menu.help"))
-        help_menu.addAction(self.about_action)
-        self._rebuild_recent_menu()
-
-    def _create_toolbar(self) -> None:
-        toolbar = self.addToolBar(t("toolbar.main"))
-        toolbar.setObjectName("MainToolbar")
-        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        for action in (self.new_action, self.open_action, self.write_action, self.revert_action):
-            toolbar.addAction(action)
-        toolbar.addSeparator()
-        toolbar.addAction(self.create_table_action)
-
     def _connect_signals(self) -> None:
         self.signals.log_entry.connect(self.sql_log_dock.add_entry)
         self.signals.schema_changed.connect(self._refresh_schema)
@@ -208,6 +108,9 @@ class MainWindow(DatabaseActionsMixin, QMainWindow):
         self.pragmas_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         self.sql_tab.executed.connect(self._on_sql_executed)
         self.sql_tab.export_result_requested.connect(self.export_query_result)
+        self.er_tab.browse_requested.connect(self.browse_table)
+        self.tabs.currentChanged.connect(self._on_tab_changed)
+        self.er_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
 
     # ------------------------------------------------------------------ state
     def _refresh_schema(self) -> None:
@@ -216,6 +119,7 @@ class MainWindow(DatabaseActionsMixin, QMainWindow):
         self.schema_dock.refresh()
         self.browse_tab.refresh_tables()
         self.pragmas_tab.refresh()
+        self.er_tab.schema_changed()
 
     def _update_state(self) -> None:
         is_open = self.db.is_open
@@ -228,6 +132,10 @@ class MainWindow(DatabaseActionsMixin, QMainWindow):
         title = f"{APP_NAME} - {name}" if is_open else APP_NAME
         self.setWindowTitle(title + (" *" if dirty else ""))
         self.path_label.setText(str(self.db.path) if self.db.path else t("status.no_db"))
+
+    def _on_tab_changed(self, _index: int) -> None:
+        if self.tabs.currentWidget() is self.er_tab:
+            self.er_tab.ensure_built()
 
     def _on_sql_executed(self, result) -> None:
         if result.had_write and not result.had_ddl:
@@ -407,6 +315,7 @@ class MainWindow(DatabaseActionsMixin, QMainWindow):
         if not self.confirm_discard():
             event.ignore()
             return
+        self.er_tab.save_positions()
         settings().setValue("geometry", self.saveGeometry())
         settings().setValue("windowState", self.saveState())
         self.db.close()

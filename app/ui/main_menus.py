@@ -1,0 +1,120 @@
+"""Menu, action and toolbar construction for the main window (mixin)."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QStyle
+
+from app.ui.i18n import t
+
+
+class MenuMixin:
+    """Builds the QActions, menus and the toolbar of :class:`MainWindow`."""
+
+    def _action(self, text_key: str, slot, shortcut=None, icon=None, tip_key=None) -> QAction:
+        action = QAction(t(text_key), self)
+        if shortcut is not None:
+            if isinstance(shortcut, list):
+                action.setShortcuts([QKeySequence(s) for s in shortcut])
+            else:
+                action.setShortcut(QKeySequence(shortcut))
+        if icon is not None:
+            action.setIcon(self.style().standardIcon(icon))
+        if tip_key:
+            action.setStatusTip(t(tip_key))
+        action.triggered.connect(slot)
+        return action
+
+    def _create_actions(self) -> None:
+        sp = QStyle.StandardPixmap
+        self.new_action = self._action("act.new", self.new_database, QKeySequence.StandardKey.New,
+                                       sp.SP_FileIcon, "tip.new")
+        self.open_action = self._action("act.open", self.open_database_dialog,
+                                        QKeySequence.StandardKey.Open, sp.SP_DialogOpenButton,
+                                        "tip.open")
+        self.close_action = self._action("act.close", self.close_database,
+                                         ["Ctrl+F4", "Ctrl+W"], sp.SP_DialogCloseButton)
+        self.write_action = self._action("act.write", self.write_changes,
+                                         QKeySequence.StandardKey.Save, sp.SP_DialogSaveButton,
+                                         "tip.write")
+        self.revert_action = self._action("act.revert", self.revert_changes, None,
+                                          sp.SP_DialogResetButton, "tip.revert")
+        self.quit_action = self._action("act.quit", self.close, QKeySequence.StandardKey.Quit)
+        self.import_csv_action = self._action("act.import_csv", self.import_csv)
+        self.import_sql_action = self._action("act.import_sql", self.import_sql)
+        self.export_csv_action = self._action("act.export_csv", self.export_csv)
+        self.export_sql_action = self._action("act.export_sql", self.export_sql)
+        self.create_table_action = self._action("act.create_table", self.create_table,
+                                                None, sp.SP_FileDialogNewFolder)
+        self.modify_table_action = self._action("act.modify_table", self.modify_selected_table)
+        self.delete_object_action = self._action("act.delete_object", self.delete_selected_object)
+        self.create_index_action = self._action("act.create_index",
+                                                lambda: self.create_index(""))
+        self.vacuum_action = self._action("act.vacuum", self.compact_database)
+        self.integrity_action = self._action("act.integrity", self.integrity_check)
+        self.fk_check_action = self._action("act.fk_check", self.foreign_key_check)
+        self.about_action = self._action("act.about", self.show_about)
+        self.er_action = self._action("act.er_diagram", self.show_er_diagram)
+        self.db_actions = [
+            self.close_action, self.import_csv_action, self.export_csv_action,
+            self.export_sql_action, self.create_table_action, self.modify_table_action,
+            self.delete_object_action, self.create_index_action, self.vacuum_action,
+            self.integrity_action, self.fk_check_action,
+        ]
+
+    def _create_menus(self) -> None:
+        bar = self.menuBar()
+        file_menu = bar.addMenu(t("menu.file"))
+        for action in (self.new_action, self.open_action):
+            file_menu.addAction(action)
+        self.recent_menu = file_menu.addMenu(t("menu.recent"))
+        file_menu.addAction(self.close_action)
+        file_menu.addSeparator()
+        file_menu.addAction(self.write_action)
+        file_menu.addAction(self.revert_action)
+        file_menu.addSeparator()
+        import_menu = file_menu.addMenu(t("menu.import"))
+        import_menu.addAction(self.import_csv_action)
+        import_menu.addAction(self.import_sql_action)
+        export_menu = file_menu.addMenu(t("menu.export"))
+        export_menu.addAction(self.export_csv_action)
+        export_menu.addAction(self.export_sql_action)
+        file_menu.addSeparator()
+        file_menu.addAction(self.quit_action)
+
+        edit_menu = bar.addMenu(t("menu.edit"))
+        for action in (self.create_table_action, self.modify_table_action,
+                       self.delete_object_action):
+            edit_menu.addAction(action)
+        edit_menu.addSeparator()
+        edit_menu.addAction(self.create_index_action)
+
+        view_menu = bar.addMenu(t("menu.view"))
+        for dock in (self.edit_cell_dock, self.schema_dock, self.sql_log_dock):
+            view_menu.addAction(dock.toggleViewAction())
+
+        tools_menu = bar.addMenu(t("menu.tools"))
+        for action in (self.vacuum_action, self.integrity_action, self.fk_check_action):
+            tools_menu.addAction(action)
+        tools_menu.addSeparator()
+        tools_menu.addAction(self.er_action)
+
+        help_menu = bar.addMenu(t("menu.help"))
+        help_menu.addAction(self.about_action)
+        self._rebuild_recent_menu()
+
+    def _create_toolbar(self) -> None:
+        toolbar = self.addToolBar(t("toolbar.main"))
+        toolbar.setObjectName("MainToolbar")
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        for action in (self.new_action, self.open_action, self.write_action, self.revert_action):
+            toolbar.addAction(action)
+        toolbar.addSeparator()
+        toolbar.addAction(self.create_table_action)
+        toolbar.addAction(self.er_action)
+
+    def show_er_diagram(self) -> None:
+        """Tools > ER Diagram: switch to the diagram tab."""
+        self.tabs.setCurrentWidget(self.er_tab)
+        self.er_tab.ensure_built()

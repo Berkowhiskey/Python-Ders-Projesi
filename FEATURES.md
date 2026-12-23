@@ -66,7 +66,12 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [ ] **F19** Sorgu geçmişi ve favoriler *(core hazır: `app/core/history.py`; arayüz yok)*
 - [ ] **F20** SQL otomatik tamamlama
 - [ ] **F21** Editör geliştirmeleri (Bul/Değiştir, yorum satırı, biçimlendirme)
-- [ ] **F22** ER Diyagramı
+- [x] **F22** ER Diyagramı
+  - *ER Diyagramı* sekmesi (veya *Araçlar > ER Diyagramı* / araç çubuğu): tablolar kutu, yabancı anahtarlar FK sütunundan hedef sütuna **ok** olarak (QGraphicsScene)
+  - Otomatik katmanlı yerleşim (referans verilen tablolar solda), kendine referans döngü olarak çizilir; PK/FK rozetleri, sütun tipleri
+  - Kutular **sürüklenebilir**, konumlar veritabanı başına hatırlanır; seçili tablonun ilişkileri vurgulanır; ok üzerinde ON DELETE/UPDATE ipucu
+  - `Ctrl+tekerlek` yakınlaştırma, Sığdır / %100 / Otomatik yerleştir; görünümleri gösterme seçeneği; çift tık → Veriyi Gözat
+  - **Görüntü olarak kaydet**: PNG (2x çözünürlük) veya SVG
 - [ ] **F23** EXPLAIN QUERY PLAN görünümü
 - [ ] **F24** Arka planda sorgu + İptal
 - [ ] **F25** Veritabanı istatistikleri

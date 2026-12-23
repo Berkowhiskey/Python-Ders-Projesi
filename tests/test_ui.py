@@ -317,3 +317,34 @@ def test_edit_cell_large_blob_is_protected(window, qapp):
     assert dock.hex_edit.isReadOnly() and not dock.apply_button.isEnabled()
     dock._on_apply_clicked()
     assert tab.model.value(0, col) == big
+
+
+def test_er_diagram_tab(window, qapp, tmp_path):
+    er = window.er_tab
+    window.show_er_diagram()
+    qapp.processEvents()
+    assert window.tabs.currentWidget() is er
+    view = er.view
+    assert len(view.items_by_name) == 7 and len(view.relation_items) >= 6
+    assert "7" in er.info.text()
+    # dragging a box keeps its position across a schema refresh
+    item = view.items_by_name["urunler"]
+    item.setPos(1234, 567)
+    window.sql_tab.run_sql("CREATE TABLE er_yeni (id INTEGER PRIMARY KEY, "
+                           "urun_id INTEGER REFERENCES urunler(id))")
+    qapp.processEvents()
+    assert er._dirty  # hidden tab: rebuilt lazily
+    er.ensure_built()
+    assert view.items_by_name["urunler"].pos().x() == 1234
+    assert "er_yeni" in view.items_by_name and len(view.items_by_name) == 8
+    # views option, export and auto layout
+    er.views_check.setChecked(True)
+    assert view.items_by_name["musteri_siparis_ozeti"].table.is_view
+    png, svg = tmp_path / "er.png", tmp_path / "er.svg"
+    assert view.export(png) and png.stat().st_size > 1000
+    assert view.export(svg) and "<svg" in svg.read_text(encoding="utf-8")
+    view.auto_arrange()
+    assert view.items_by_name["urunler"].pos().x() != 1234
+    # double click on a box browses the table
+    view.table_activated.emit("kategoriler")
+    assert window.browse_tab.current_table() == "kategoriler"

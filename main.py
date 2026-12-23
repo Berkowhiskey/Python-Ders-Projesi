@@ -102,6 +102,10 @@ def run_smoke_test(window, app: QApplication, db_path: str | None) -> None:
                     dialog.show()
                     app.processEvents()
                     dialog.close()
+            window.show_er_diagram()
+            app.processEvents()
+            assert window.er_tab.view.items_by_name or not tables, "ER diagram is empty"
+            assert window.er_tab.view.export(tmp / "er.png"), "ER export failed"
             window.tabs.setCurrentIndex(3)
             result = window.sql_tab.run_sql(
                 "SELECT 1 AS bir, 'İ;ş' AS metin; CREATE TABLE smoke_t (a); "

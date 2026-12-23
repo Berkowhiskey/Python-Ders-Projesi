@@ -5,6 +5,8 @@ Every visible string goes through :func:`t`. Each entry is ``key: (tr, en)``.
 
 from __future__ import annotations
 
+from app.ui.i18n_features import FEATURE_STRINGS
+
 LANGUAGES = ("tr", "en")
 _language = "tr"
 
@@ -355,6 +357,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "msg.unexpected": ("Beklenmeyen bir hata oluştu. Ayrıntılar günlük dosyasına yazıldı:\n{log}",
                        "An unexpected error occurred. Details were written to:\n{log}"),
 }
+STRINGS.update(FEATURE_STRINGS)
 
 
 def load_language(language: object) -> None:

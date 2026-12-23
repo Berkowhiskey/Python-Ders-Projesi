@@ -59,18 +59,21 @@ Yeni bir bağımlılık eklemeden önce kullanıcıya sor. `requirements.txt` he
 │   │   ├── table_ops.py     # CREATE/ALTER/DROP TABLE, CREATE/DROP INDEX, SQL üretimi
 │   │   ├── browse.py        # Browse Data: filtre ifadesi → SQL, sayfalı SELECT, rowid/PK ile satır düzenleme
 │   │   ├── table_defs.py    # ColumnDef/TableDef/IndexDef + CREATE TABLE ayrıştırıcı (table_ops yeniden dışa aktarır)
+│   │   ├── er_model.py      # ER diyagramı modeli (tablolar + FK ilişkileri) ve otomatik yerleşim
 │   │   ├── import_export.py # CSV, JSON, SQL dump içe/dışa aktarma
 │   │   ├── pragmas.py       # pragma okuma/yazma
 │   │   ├── history.py       # sorgu geçmişi (JSON dosyada kalıcı)
 │   │   └── utils.py         # quote_identifier, split_sql_statements, vb.
 │   ├── ui/
-│   │   ├── main_window.py   # QMainWindow, menüler, toolbar, dock'lar, sekmeler
-│   │   ├── tabs/            # structure_tab.py, browse_tab.py, sql_tab.py, pragmas_tab.py
+│   │   ├── main_window.py   # QMainWindow, dock'lar, sekmeler, dosya işlemleri
+│   │   ├── main_menus.py    # menü/aksiyon/toolbar kurulumu (mixin); main_actions.py: DB işlemleri (mixin)
+│   │   ├── app_settings.py  # settings() -> QSettings("PyDBBrowser", "PyDBBrowser")
+│   │   ├── tabs/            # structure_tab.py, browse_tab.py, sql_tab.py, pragmas_tab.py, er_tab.py
 │   │   ├── dialogs/         # create_table, create_index, import_csv, export, preferences, about
 │   │   ├── widgets/         # sql_editor.py (highlighter + satır no), edit_cell_dock.py,
 │   │   │                    # schema_dock.py, sql_log_dock.py, plot_dock.py, er_diagram.py
 │   │   ├── models/          # sqlite_table_model.py (QAbstractTableModel, lazy loading)
-│   │   └── i18n.py          # arayüz metinleri (TR/EN)
+│   │   └── i18n.py          # arayüz metinleri (TR/EN); Faz 2 metinleri i18n_features.py'de
 │   └── resources/
 │       ├── themes/          # light.qss, dark.qss
 │       └── icons/           # (opsiyonel) svg ikonlar
