@@ -3,11 +3,11 @@
 __version__ = "0.2.0"
 APP_NAME = "PyDB Browser"
 
-# Shown in Help > About. TODO(team): replace the placeholders with the real names.
+# Shown in Help > About, in the order given by the team.
 TEAM_MEMBERS = [
-    "Ekip Üyesi 1",
-    "Ekip Üyesi 2",
-    "Ekip Üyesi 3",
-    "Ekip Üyesi 4",
-    "Ekip Üyesi 5",
+    "Berk İÇLİ",
+    "Meriç KİRİŞOĞLU",
+    "Sergen MAKSUTLAR",
+    "Furkan ÇETİN",
+    "İbrahim AS",
 ]
