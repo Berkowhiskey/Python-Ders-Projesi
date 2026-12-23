@@ -57,6 +57,7 @@ Yeni bir bağımlılık eklemeden önce kullanıcıya sor. `requirements.txt` he
 │   │   ├── schema.py        # introspection: tablolar, view, index, trigger, sütunlar, FK
 │   │   ├── query.py         # çoklu ifade çalıştırma, sonuç nesneleri, süre ölçümü
 │   │   ├── table_ops.py     # CREATE/ALTER/DROP TABLE, CREATE/DROP INDEX, SQL üretimi
+│   │   ├── browse.py        # Browse Data: filtre ifadesi → SQL, sayfalı SELECT, rowid/PK ile satır düzenleme
 │   │   ├── import_export.py # CSV, JSON, SQL dump içe/dışa aktarma
 │   │   ├── pragmas.py       # pragma okuma/yazma
 │   │   ├── history.py       # sorgu geçmişi (JSON dosyada kalıcı)

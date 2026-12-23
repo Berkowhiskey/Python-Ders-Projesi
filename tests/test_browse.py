@@ -1,0 +1,83 @@
+import pytest
+
+from app.core import browse
+from app.core.browse import BrowseQuery, parse_filter
+
+
+@pytest.mark.parametrize(
+    ("expr", "sql", "params"),
+    [
+        (">10", '"c" > ?', [10]),
+        (">= 2.5", '"c" >= ?', [2.5]),
+        ("<5", '"c" < ?', [5]),
+        ("<=5", '"c" <= ?', [5]),
+        ("=abc", '"c" = ?', ["abc"]),
+        ("!=3", '"c" <> ?', [3]),
+        ("<>x", '"c" <> ?', ["x"]),
+        ("abc", '"c" LIKE ?', ["%abc%"]),
+        ("a%", '"c" LIKE ?', ["a%"]),
+        ("10~20", '"c" BETWEEN ? AND ?', [10, 20]),
+        ("NULL", '"c" IS NULL', []),
+        ("not null", '"c" IS NOT NULL', []),
+        ("=''", "\"c\" = ''", []),
+        ("İstanbul", '"c" LIKE ?', ["%İstanbul%"]),
+    ],
+)
+def test_parse_filter(expr, sql, params):
+    assert parse_filter("c", expr) == (sql, params)
+
+
+def test_parse_filter_empty():
+    assert parse_filter("c", "   ") is None
+    assert parse_filter("c", ">") is None
+
+
+def test_build_select_with_filters_and_sort():
+    q = BrowseQuery("my table", filters={"age": ">30", "name": "a", "x": ""},
+                    sort=[("age", "DESC"), ("name", "ASC")])
+    select, count, params = browse.build_select(q)
+    assert select == ('SELECT rowid AS _rowid_, * FROM "my table" WHERE "age" > ? AND '
+                      '"name" LIKE ? ORDER BY "age" DESC, "name" ASC')
+    assert count == 'SELECT COUNT(*) FROM "my table" WHERE "age" > ? AND "name" LIKE ?'
+    assert params == [30, "%a%"]
+
+
+def test_fetch_page_and_count(people_db):
+    q = browse.make_browse_query(people_db, "people")
+    assert q.with_rowid
+    cols, rows = browse.fetch_page(people_db, q, 0, 2)
+    assert cols[0] == "_rowid_" and len(rows) == 2
+    q.filters = {"age": ">30"}
+    q.sort = [("age", "ASC")]
+    assert browse.count_rows(people_db, q) == 2
+    _cols, rows = browse.fetch_page(people_db, q, 0, 10)
+    assert [r[2] for r in rows] == ["Gökhan", "Mehmet"]
+
+
+def test_make_browse_query_view_and_without_rowid(sample_db, db):
+    assert not browse.make_browse_query(sample_db, "musteri_siparis_ozeti").with_rowid
+    db.execute("CREATE TABLE w (a TEXT, b INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID")
+    q = browse.make_browse_query(db, "w")
+    assert not q.with_rowid and q.key_columns == ["a", "b"]
+
+
+def test_update_insert_delete_rows(people_db):
+    assert browse.update_cell(people_db, "people", {"_rowid_": 1}, "name", "Ayşe Nur") == 1
+    assert browse.fetch_row(people_db, "people", {"_rowid_": 1})[2] == "Ayşe Nur"
+    new_id = browse.insert_row(people_db, "people")
+    row = browse.fetch_row(people_db, "people", {"_rowid_": new_id})
+    assert row[2] == "" and row[4] == "İzmir"  # NOT NULL placeholder + default
+    assert browse.delete_rows(people_db, "people", [{"_rowid_": 1}, {"_rowid_": new_id}]) == 2
+    assert people_db.fetchone("SELECT COUNT(*) FROM people") == (3,)
+    people_db.rollback()
+    assert people_db.fetchone("SELECT COUNT(*) FROM people") == (4,)
+
+
+def test_without_rowid_editing(db):
+    db.execute("CREATE TABLE w (a TEXT, b INTEGER, v TEXT, PRIMARY KEY (a, b)) WITHOUT ROWID")
+    db.execute("INSERT INTO w VALUES ('x', 1, 'old')")
+    browse.update_cell(db, "w", {"a": "x", "b": 1}, "v", "new")
+    assert browse.fetch_row(db, "w", {"a": "x", "b": 1}, with_rowid=False) == ("x", 1, "new")
+    assert browse.delete_rows(db, "w", [{"a": "x", "b": 1}]) == 1
+    with pytest.raises(ValueError):
+        browse.delete_rows(db, "w", [{}])
