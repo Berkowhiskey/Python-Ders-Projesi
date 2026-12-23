@@ -51,7 +51,7 @@ Yeni bir bağımlılık eklemeden önce kullanıcıya sor. `requirements.txt` he
 ├── .gitignore
 ├── main.py                  # giriş noktası: `python main.py [dosya.db]`
 ├── app/
-│   ├── __init__.py          # __version__, APP_NAME
+│   ├── __init__.py          # __version__, APP_NAME, TEAM_MEMBERS (Hakkında diyaloğu)
 │   ├── core/                # ❗ Qt İMPORT EDİLMEZ — saf Python, test edilebilir
 │   │   ├── database.py      # DatabaseManager: aç/oluştur/kapat, transaction, write/revert
 │   │   ├── schema.py        # introspection: tablolar, view, index, trigger, sütunlar, FK
@@ -60,18 +60,29 @@ Yeni bir bağımlılık eklemeden önce kullanıcıya sor. `requirements.txt` he
 │   │   ├── browse.py        # Browse Data: filtre ifadesi → SQL, sayfalı SELECT, rowid/PK ile satır düzenleme
 │   │   ├── table_defs.py    # ColumnDef/TableDef/IndexDef + CREATE TABLE ayrıştırıcı (table_ops yeniden dışa aktarır)
 │   │   ├── er_model.py      # ER diyagramı modeli (tablolar + FK ilişkileri) ve otomatik yerleşim
-│   │   ├── import_export.py # CSV, JSON, SQL dump içe/dışa aktarma
+│   │   ├── import_export.py # CSV ve SQL dump içe/dışa aktarma
+│   │   ├── formats.py       # JSON (içe+dışa), Markdown, HTML dışa aktarma; INSERT üretimi
+│   │   ├── completion.py    # SQL anahtar kelimeleri + otomatik tamamlama mantığı (takma adlar)
+│   │   ├── text_tools.py    # bul/değiştir, yorum satırı aç/kapat, basit SQL biçimlendirici
+│   │   ├── plot_data.py     # Plot paneli için veri hazırlama (sayı/tarih/kategori ekseni)
+│   │   ├── stats.py         # veritabanı istatistikleri
 │   │   ├── pragmas.py       # pragma okuma/yazma
 │   │   ├── history.py       # sorgu geçmişi (JSON dosyada kalıcı)
-│   │   └── utils.py         # quote_identifier, split_sql_statements, vb.
+│   │   └── utils.py         # quote_identifier, split_sql_statements, app_data_dir, vb.
 │   ├── ui/
 │   │   ├── main_window.py   # QMainWindow, dock'lar, sekmeler, dosya işlemleri
 │   │   ├── main_menus.py    # menü/aksiyon/toolbar kurulumu (mixin); main_actions.py: DB işlemleri (mixin)
+│   │   ├── main_features.py # Faz 2 pencere işlemleri: tema, geçmiş, tamamlama, grafik, dil, yardım (mixin)
+│   │   ├── format_actions.py # JSON/Markdown/HTML dışa aktarma, JSON içe aktarma (mixin)
+│   │   ├── query_worker.py  # QThread ile arka planda SQL çalıştırma + iptal (F24)
+│   │   ├── theme.py         # açık/koyu tema: Fusion paleti + QSS + editör renkleri
 │   │   ├── app_settings.py  # settings() -> QSettings("PyDBBrowser", "PyDBBrowser")
-│   │   ├── tabs/            # structure_tab.py, browse_tab.py, sql_tab.py, pragmas_tab.py, er_tab.py
-│   │   ├── dialogs/         # create_table, create_index, import_csv, export, preferences, about
+│   │   ├── tabs/            # structure_tab.py, browse_tab.py, sql_tab.py (+ sql_page.py), pragmas_tab.py, er_tab.py
+│   │   ├── dialogs/         # create_table, create_index, import_csv, export, results, stats_dialog,
+│   │   │                    # help_dialogs (kısayollar + hakkında), preferences (Faz 3)
 │   │   ├── widgets/         # sql_editor.py (highlighter + satır no), edit_cell_dock.py,
-│   │   │                    # schema_dock.py, sql_log_dock.py, plot_dock.py, er_diagram.py
+│   │   │                    # schema_dock.py, sql_log_dock.py, plot_dock.py, er_diagram.py,
+│   │   │                    # history_dock.py, sql_completer.py, find_bar.py, grid_copy.py, filter_header.py
 │   │   ├── models/          # sqlite_table_model.py (QAbstractTableModel, lazy loading)
 │   │   └── i18n.py          # arayüz metinleri (TR/EN); Faz 2 metinleri i18n_features.py'de
 │   └── resources/
@@ -180,6 +191,8 @@ QT_QPA_PLATFORM=offscreen python main.py --smoke-test  # pencereyi kur, 1 sn son
 - `app/core` içindeki her public fonksiyonun en az bir testi olmalı. Testler `tmp_path` altında geçici DB kullanır; repodaki dosyalara yazmaz.
 - Test edilmesi zorunlu senaryolar: Write/Revert, çoklu ifade bölme (string içinde `;`, `--` ve `/* */` yorumları), tuhaf tablo adları (`"my table"`, `"çalışan_bilgileri"`, `a"b`), CSV round-trip (Türkçe karakter), SQL dump round-trip, CREATE TABLE SQL üretimi, filtre ifadesinin SQL'e dönüşümü.
 - GUI'yi elle test edemiyorsan bunu açıkça söyle; "çalışıyor" diye varsayma.
+- Uygulamanın kalıcı dosyaları (log, sorgu geçmişi) `utils.app_data_dir()` altındadır (varsayılan `~/.pydbbrowser`). Testler ve `--smoke-test` bu klasörü `PYDB_DATA_DIR` ortam değişkeniyle geçici bir dizine yönlendirir; QSettings de geçici INI'ye yönlendirilir. Gerçek kullanıcı dosyalarına test sırasında asla yazılmaz.
+- Kodda kullanılan her `t("anahtar")` hem TR hem EN olarak `i18n.py`/`i18n_features.py`'de bulunmalı (`tests/test_i18n.py` kontrol eder).
 
 ## 9. Git ve İş Akışı
 
