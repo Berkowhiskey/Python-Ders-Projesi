@@ -303,3 +303,17 @@ def test_keyboard_shortcuts_execute_sql(window, qapp):
     assert page.result_model.columnCount() == 1  # Shift+F5 ran only line 1
     QTest.keyClick(page.editor, Qt.Key.Key_F5)
     assert page.result_model.columnCount() == 2  # F5 ran everything
+
+
+def test_edit_cell_large_blob_is_protected(window, qapp):
+    big = bytes(range(256)) * 400  # 100 KB, larger than the 64 KB preview
+    window.browse_table("urunler")
+    tab = window.browse_tab
+    col = tab.model.columns.index("gorsel")
+    tab.model.set_cell_value(0, col, big)
+    tab.select_cell(0, col)
+    qapp.processEvents()
+    dock = window.edit_cell_dock
+    assert dock.hex_edit.isReadOnly() and not dock.apply_button.isEnabled()
+    dock._on_apply_clicked()
+    assert tab.model.value(0, col) == big

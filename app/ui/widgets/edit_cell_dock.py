@@ -151,12 +151,20 @@ class EditCellDock(QDockWidget):
             self.image_label.setPixmap(QPixmap())
             self.image_label.setText(t("editcell.not_image"))
 
+    def _preview_truncated(self) -> bool:
+        """True if the editors show only the first part of a large BLOB."""
+        return is_blob(self._value) and len(self._value) > MAX_HEX_PREVIEW
+
     def _update_buttons(self) -> None:
         for widget in (self.apply_button, self.null_button, self.import_button):
             widget.setEnabled(self._editable)
         self.export_button.setEnabled(self._has_cell and self._value is not None)
-        self.text_edit.setReadOnly(not self._editable)
-        self.hex_edit.setReadOnly(not self._editable)
+        # Editing a truncated preview would silently cut the BLOB: only import/NULL allowed.
+        locked = not self._editable or self._preview_truncated()
+        self.text_edit.setReadOnly(locked)
+        self.hex_edit.setReadOnly(locked)
+        if self._preview_truncated():
+            self.apply_button.setEnabled(False)
 
     def _on_mode_changed(self, mode: int) -> None:
         self.stack.setCurrentIndex(mode)
@@ -174,7 +182,7 @@ class EditCellDock(QDockWidget):
         return text
 
     def _on_apply_clicked(self) -> None:
-        if not self._editable:
+        if not self._editable or self._preview_truncated():
             return
         try:
             value = self.current_editor_value()
