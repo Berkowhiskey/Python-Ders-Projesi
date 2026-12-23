@@ -17,11 +17,12 @@ from PySide6.QtWidgets import (
     QTabWidget,
 )
 
-from app import APP_NAME, __version__
+from app import APP_NAME
 from app.core.database import DatabaseManager
 from app.core.history import QueryHistory, default_history_path
 from app.ui.app_settings import settings
 from app.ui.db_signals import DbSignals
+from app.ui.dialogs.help_dialogs import AboutDialog
 from app.ui.i18n import load_language, t
 from app.ui.format_actions import FormatActionsMixin
 from app.ui.main_features import FeaturesMixin
@@ -355,9 +356,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
 
     def show_about(self) -> None:
         """Help > About."""
-        QMessageBox.about(self, t("act.about"), t("about.text", name=APP_NAME,
-                                                  version=__version__,
-                                                  sqlite=self.db.sqlite_version()))
+        AboutDialog(self).exec()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         if self._busy:

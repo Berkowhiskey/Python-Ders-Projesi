@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
-from app.core.utils import app_data_dir
+from app.core.utils import app_data_dir, fold_text
 
 
 @dataclass
@@ -21,9 +21,7 @@ class HistoryEntry:
     title: str = ""
 
 
-def _fold(text: str) -> str:
-    """Case-fold for searching; Turkish dotted/dotless i are treated as equal."""
-    return text.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
+_fold = fold_text  # backwards-compatible alias
 
 
 def default_history_path() -> Path:

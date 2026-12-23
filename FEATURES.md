@@ -109,7 +109,10 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - *Görünüm > Dil / Language > Türkçe / English*: tercih QSettings'te saklanır; "Şimdi yeniden başlatılsın mı?" → uygulama açık veritabanıyla yeniden açılır (kaydedilmemiş değişiklik soruları atlanmaz)
   - Tüm görünür metinler `app/ui/i18n.py` + `i18n_features.py` üzerinden; Qt'nin standart butonları da (`qtbase` çevirisi) dile uyar; sayı biçimleri (1.177 / 1,177) dile göre
   - Otomatik test: İngilizce arayüzde Türkçe karakterli metin kalmadığı doğrulanır
-- [ ] **F27** Klavye kısayolları & Yardım *(basit Hakkında diyaloğu var)*
+- [x] **F27** Klavye kısayolları & Yardım
+  - *Yardım > Klavye Kısayolları* (`F1`): bölümlere ayrılmış, aranabilir kısayol listesi (Genel, Veriyi Gözat, SQL, ER)
+  - `Ctrl+1` … `Ctrl+5`: ana sekmeler arasında geçiş; SQL editöründe `Ctrl+E`, `Ctrl+Space`, `Ctrl+F/H`, `F3`, `Ctrl+/`, `Ctrl+Shift+F`, `Esc` (iptal)
+  - *Yardım > Hakkında*: sürüm, **ekip üyeleri** (`app/__init__.py` → `TEAM_MEMBERS`), SQLite / Python / Qt / PySide6 / matplotlib sürümleri
 
 ## Faz 3 — Cila ve Sunum Hazırlığı (P2)
 

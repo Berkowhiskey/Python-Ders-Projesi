@@ -61,6 +61,15 @@ class MenuMixin:
         self.integrity_action = self._action("act.integrity", self.integrity_check)
         self.fk_check_action = self._action("act.fk_check", self.foreign_key_check)
         self.about_action = self._action("act.about", self.show_about)
+        self.shortcuts_action = self._action("act.shortcuts", self.show_shortcuts,
+                                             QKeySequence.StandardKey.HelpContents)
+        self.tab_actions = []
+        for number in range(1, 6):
+            action = QAction(self)
+            action.setShortcut(QKeySequence(f"Ctrl+{number}"))
+            action.triggered.connect(lambda _c=False, i=number - 1: self.tabs.setCurrentIndex(i))
+            self.addAction(action)
+            self.tab_actions.append(action)
         self.er_action = self._action("act.er_diagram", self.show_er_diagram)
         self.stats_action = self._action("act.stats", self.show_stats)
         self.db_actions = [
@@ -136,6 +145,8 @@ class MenuMixin:
         tools_menu.addAction(self.er_action)
 
         help_menu = bar.addMenu(t("menu.help"))
+        help_menu.addAction(self.shortcuts_action)
+        help_menu.addSeparator()
         help_menu.addAction(self.about_action)
         self._rebuild_recent_menu()
 

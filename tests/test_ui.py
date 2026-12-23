@@ -754,3 +754,29 @@ def test_language_switch_restarts(window, qapp, monkeypatch):
         assert not window.db.is_open
     finally:
         settings().setValue("language", "tr")
+
+
+def test_help_dialogs_and_tab_shortcuts(window, qapp, monkeypatch):
+    from app import TEAM_MEMBERS, __version__
+    from app.ui.dialogs.help_dialogs import SHORTCUTS, AboutDialog, ShortcutsDialog
+
+    shown = []
+    monkeypatch.setattr(ShortcutsDialog, "exec", lambda self: shown.append(self) or 0)
+    monkeypatch.setattr(AboutDialog, "exec", lambda self: shown.append(self) or 0)
+    window.show_shortcuts()
+    dialog = shown[0]
+    assert dialog.entry_count() == len(SHORTCUTS)
+    dialog.search.setText("biçimlendir")
+    assert dialog.entry_count() == 1
+    dialog.search.setText("ctrl+e")
+    assert dialog.entry_count() == 1
+    window.show_about()
+    about = shown[1].label.text()
+    assert __version__ in about and TEAM_MEMBERS[0] in about and "SQLite" in about
+    assert window.shortcuts_action.shortcut().toString() == "F1"
+    assert [a.shortcut().toString() for a in window.tab_actions] == [
+        f"Ctrl+{i}" for i in range(1, 6)]
+    window.tab_actions[4].trigger()
+    assert window.tabs.currentWidget() is window.er_tab
+    window.tab_actions[1].trigger()
+    assert window.tabs.currentWidget() is window.browse_tab

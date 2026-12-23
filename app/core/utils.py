@@ -205,6 +205,11 @@ def needs_no_transaction(sql: str) -> bool:
     return False
 
 
+def fold_text(text: str) -> str:
+    """Case-fold for searching; Turkish dotted/dotless i are treated as equal."""
+    return text.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
+
+
 def app_data_dir() -> Path:
     """Folder for the log file and query history (``PYDB_DATA_DIR`` overrides it)."""
     custom = os.environ.get("PYDB_DATA_DIR")

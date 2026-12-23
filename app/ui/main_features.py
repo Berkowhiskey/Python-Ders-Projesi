@@ -15,6 +15,7 @@ from app.core import schema
 from app.core.stats import database_stats
 from app.ui import theme
 from app.ui.app_settings import settings
+from app.ui.dialogs.help_dialogs import ShortcutsDialog
 from app.ui.dialogs.stats_dialog import StatsDialog
 from app.ui.i18n import current_language, t
 from app.ui.widgets.sql_editor import SqlEditor
@@ -137,3 +138,7 @@ class FeaturesMixin:
         if args:
             self._restart_args = None
             QProcess.startDetached(sys.executable, args)
+
+    def show_shortcuts(self) -> None:
+        """Help > Keyboard Shortcuts (F1)."""
+        ShortcutsDialog(self).exec()

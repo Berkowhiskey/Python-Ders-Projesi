@@ -131,6 +131,12 @@ def run_smoke_test(window, app: QApplication, db_path: str | None) -> None:
             stats_dialog.show()
             app.processEvents()
             stats_dialog.close()
+            from app.ui.dialogs.help_dialogs import AboutDialog, ShortcutsDialog
+
+            for help_dialog in (ShortcutsDialog(window), AboutDialog(window)):
+                help_dialog.show()
+                app.processEvents()
+                help_dialog.close()
             page = window.sql_tab.current_page()
             page.editor.setPlainText("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL "
                                      "SELECT x + 1 FROM c) SELECT COUNT(*) FROM c;")

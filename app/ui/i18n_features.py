@@ -160,6 +160,43 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     ),
     "status.language_next_start": ("Dil bir sonraki açılışta değişecek.",
                                    "The language will change at the next start."),
+    # F27 shortcuts and help
+    "act.shortcuts": ("Klavye Kısayolları", "Keyboard Shortcuts"),
+    "keys.search": ("Kısayol veya işlem ara…", "Search shortcut or action…"),
+    "keys.shortcut": ("Kısayol", "Shortcut"),
+    "keys.action": ("İşlem", "Action"),
+    "keys.general": ("Genel", "General"),
+    "keys.browse": ("Veriyi Gözat / Hücre Düzenle", "Browse Data / Edit Cell"),
+    "keys.sql": ("SQL Çalıştır", "Execute SQL"),
+    "keys.er": ("ER Diyagramı", "ER Diagram"),
+    "keys.switch_tab": ("Ana sekmeler arasında geçiş", "Switch between the main tabs"),
+    "keys.refresh": ("Tabloyu yenile", "Refresh the table"),
+    "keys.apply_cell": ("Hücre Düzenle panelindeki değeri uygula", "Apply the Edit Cell value"),
+    "keys.complete": ("Otomatik tamamlama listesini aç", "Open the auto-completion list"),
+    "keys.find_next": ("Sonraki / önceki eşleşme", "Next / previous match"),
+    "keys.indent": ("4 boşluk girinti", "Indent with 4 spaces"),
+    "keys.ctrl_wheel": ("Ctrl + fare tekerleği", "Ctrl + mouse wheel"),
+    "keys.double_click": ("Kutuya çift tık", "Double-click a box"),
+    "keys.zoom": ("Yakınlaştır / uzaklaştır", "Zoom in / out"),
+    "keys.er_browse": ("Tabloyu Veriyi Gözat'ta aç", "Open the table in Browse Data"),
+    "about.rich": (
+        "<h2>{name} {version}</h2>"
+        "<p>DB Browser for SQLite'tan esinlenen, Python ve PySide6 ile yazılmış masaüstü "
+        "SQLite veritabanı yönetim aracı.</p>"
+        "<p><b>Ekip</b></p><ul>{team}</ul>"
+        "<p>Bilgisayar Mühendisliği 4. sınıf — Python dersi dönem projesi.</p>"
+        "<p style='color:gray'>SQLite {sqlite} · Python {python} · Qt {qt} · PySide6 {pyside} "
+        "· matplotlib {mpl}</p>"
+        "<p>Referans: <a href='https://sqlitebrowser.org'>sqlitebrowser.org</a></p>",
+        "<h2>{name} {version}</h2>"
+        "<p>A desktop SQLite database manager inspired by DB Browser for SQLite, written in "
+        "Python with PySide6.</p>"
+        "<p><b>Team</b></p><ul>{team}</ul>"
+        "<p>Computer Engineering, 4th year — Python course term project.</p>"
+        "<p style='color:gray'>SQLite {sqlite} · Python {python} · Qt {qt} · PySide6 {pyside} "
+        "· matplotlib {mpl}</p>"
+        "<p>Reference: <a href='https://sqlitebrowser.org'>sqlitebrowser.org</a></p>",
+    ),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),
