@@ -691,8 +691,15 @@ def test_number_formats_follow_language():
 
 
 def _visible_texts(window):
-    from PySide6.QtWidgets import QAbstractButton, QDockWidget, QGroupBox, QLabel, QMenu, \
-        QTabWidget, QTreeWidget
+    from PySide6.QtWidgets import (
+        QAbstractButton,
+        QDockWidget,
+        QGroupBox,
+        QLabel,
+        QMenu,
+        QTabWidget,
+        QTreeWidget,
+    )
 
     texts = []
     for widget in window.findChildren(QAbstractButton):
@@ -780,3 +787,41 @@ def test_help_dialogs_and_tab_shortcuts(window, qapp, monkeypatch):
     assert window.tabs.currentWidget() is window.er_tab
     window.tab_actions[1].trigger()
     assert window.tabs.currentWidget() is window.browse_tab
+
+
+def test_conditional_formatting(window, qapp, monkeypatch):
+    from PySide6.QtGui import QColor
+
+    from app.core.cond_format import FormatRule
+    from app.ui.dialogs.cond_format_dialog import CondFormatDialog
+
+    window.browse_table("urunler")
+    tab = window.browse_tab
+    model = tab.model
+    col = model.columns.index("fiyat")
+    expensive = next(r for r in range(model.rowCount()) if model.value(r, col) > 1000)
+    cheap = next(r for r in range(model.rowCount()) if model.value(r, col) < 100)
+    bg = Qt.ItemDataRole.BackgroundRole
+
+    def accept(dialog):
+        assert dialog.rules() == []  # an empty starter row is ignored
+        dialog.grid.cellWidget(0, 0).setCurrentText("fiyat")
+        dialog.grid.cellWidget(0, 1).setText(">1000")
+        dialog.grid.cellWidget(0, 4).setChecked(True)
+        dialog.add_rule(FormatRule("ad", "kitap", "#b7e4c7"))
+        return CondFormatDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(CondFormatDialog, "exec", accept)
+    tab.edit_format_rules()
+    assert len(model.format_rules) == 2
+    color = model.data(model.index(expensive, col), bg).color()
+    assert color == QColor("#ffe08a")
+    assert model.data(model.index(expensive, col), Qt.ItemDataRole.FontRole).bold()
+    assert model.data(model.index(cheap, col), bg) is None
+    # remembered per table: another table has no rules, coming back restores them
+    window.browse_table("kategoriler")
+    assert tab.model.format_rules == []
+    window.browse_table("urunler")
+    assert [r.condition for r in tab.model.format_rules] == [">1000", "kitap"]
+    tab.set_format_rules([])
+    assert tab.model.data(tab.model.index(expensive, col), bg) is None

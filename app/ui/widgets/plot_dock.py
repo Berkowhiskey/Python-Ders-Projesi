@@ -23,7 +23,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.core.plot_data import X_CATEGORY, X_DATE, PlotData, numeric_columns, prepare_plot
+from app.core.plot_data import (
+    X_CATEGORY,
+    X_DATE,
+    PlotData,
+    numeric_columns,
+    prepare_plot,
+)
 from app.ui.i18n import t
 
 SOURCE_BROWSE, SOURCE_SQL = "browse", "sql"
@@ -94,7 +100,10 @@ class PlotDock(QDockWidget):
         """Create the matplotlib canvas on first use (keeps start-up fast)."""
         if self.canvas is not None:
             return
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+        from matplotlib.backends.backend_qtagg import (
+            FigureCanvasQTAgg,
+            NavigationToolbar2QT,
+        )
         from matplotlib.figure import Figure
 
         self.figure = Figure(figsize=(4, 3), layout="constrained")

@@ -20,15 +20,15 @@ from PySide6.QtWidgets import (
 from app import APP_NAME
 from app.core.database import DatabaseManager
 from app.core.history import QueryHistory, default_history_path
+from app.ui import theme
 from app.ui.app_settings import settings
 from app.ui.db_signals import DbSignals
 from app.ui.dialogs.help_dialogs import AboutDialog
-from app.ui.i18n import load_language, t
 from app.ui.format_actions import FormatActionsMixin
-from app.ui.main_features import FeaturesMixin
+from app.ui.i18n import load_language, t
 from app.ui.main_actions import DatabaseActionsMixin
+from app.ui.main_features import FeaturesMixin
 from app.ui.main_menus import MenuMixin
-from app.ui import theme
 from app.ui.tabs.browse_tab import BrowseTab
 from app.ui.tabs.er_tab import ErTab
 from app.ui.tabs.pragmas_tab import PragmasTab

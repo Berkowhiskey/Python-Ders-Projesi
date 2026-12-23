@@ -197,6 +197,27 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
         "· matplotlib {mpl}</p>"
         "<p>Reference: <a href='https://sqlitebrowser.org'>sqlitebrowser.org</a></p>",
     ),
+    # F28 conditional formatting
+    "cf.button": ("Koşullu biçim…", "Conditional format…"),
+    "cf.tip": ("Değere göre hücre rengi (ör. fiyat > 1000 kırmızı)",
+               "Colour cells by value (e.g. price > 1000 in red)"),
+    "cf.title": ("Koşullu biçimlendirme — {table}", "Conditional formatting — {table}"),
+    "cf.help": ("Koşul, filtre satırıyla aynı söz dizimini kullanır: >100, <=5, =İzmir, <>0, "
+                "10~20 (arasında), NULL, NOT NULL, '' (boş) veya düz metin (içerir). Her hücre "
+                "için ilk eşleşen kural uygulanır.",
+                "Conditions use the filter-row syntax: >100, <=5, =Izmir, <>0, 10~20 "
+                "(between), NULL, NOT NULL, '' (empty) or plain text (contains). The first "
+                "matching rule wins."),
+    "cf.column": ("Sütun", "Column"),
+    "cf.condition": ("Koşul", "Condition"),
+    "cf.background": ("Arka plan", "Background"),
+    "cf.foreground": ("Yazı rengi", "Text colour"),
+    "cf.bold": ("Kalın", "Bold"),
+    "cf.default": ("(varsayılan)", "(default)"),
+    "cf.pick_color": ("Renk seç", "Pick a colour"),
+    "cf.add": ("Kural ekle", "Add rule"),
+    "cf.remove": ("Kuralı sil", "Remove rule"),
+    "cf.applied": ("{n} biçim kuralı uygulandı.", "{n} formatting rules applied."),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

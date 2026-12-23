@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 from typing import Any
 
@@ -20,12 +22,14 @@ from PySide6.QtWidgets import (
 )
 
 from app.core import schema
+from app.core.cond_format import FormatRule, rules_from_json, rules_to_json
 from app.core.database import DatabaseManager
+from app.ui.app_settings import settings
+from app.ui.dialogs.cond_format_dialog import CondFormatDialog
 from app.ui.i18n import t
-from app.ui.widgets.grid_copy import copy_as_tsv, install_copy_menu
 from app.ui.models.sqlite_table_model import SqliteTableModel
 from app.ui.widgets.filter_header import FilterHeader
-
+from app.ui.widgets.grid_copy import copy_as_tsv, install_copy_menu
 
 EDIT_TRIGGERS = (QAbstractItemView.EditTrigger.DoubleClicked
                  | QAbstractItemView.EditTrigger.EditKeyPressed
@@ -54,12 +58,15 @@ class BrowseTab(QWidget):
         self.clear_filters_button = QPushButton(t("browse.clear_filters"))
         self.insert_button = QPushButton(t("browse.insert"))
         self.delete_button = QPushButton(t("browse.delete"))
+        self.format_button = QPushButton(t("cf.button"))
+        self.format_button.setToolTip(t("cf.tip"))
+        self.format_button.clicked.connect(self.edit_format_rules)
         self.refresh_button.clicked.connect(self.reload)
         self.clear_filters_button.clicked.connect(self._on_clear_filters_clicked)
         self.insert_button.clicked.connect(self._on_insert_clicked)
         self.delete_button.clicked.connect(self._on_delete_clicked)
         for button in (self.refresh_button, self.clear_filters_button, self.insert_button,
-                       self.delete_button):
+                       self.delete_button, self.format_button):
             bar.addWidget(button)
         bar.addStretch()
         self.count_label = QLabel()
@@ -137,6 +144,7 @@ class BrowseTab(QWidget):
         old_filters = self.model.query.filters if keep_filters and self.model.query else {}
         old_sort = self.model.query.sort if keep_filters and self.model.query else []
         self.model.set_table(name)
+        self.model.set_format_rules(self.load_format_rules(name) if name else [])
         self.header.set_filter_count(len(self.model.columns))
         if keep_filters and (old_filters or old_sort):
             valid = set(self.model.columns)
@@ -148,10 +156,7 @@ class BrowseTab(QWidget):
                     self.header.set_filter_text(i, self.model.query.filters[col])
         else:
             self.view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
-        self.view.resizeColumnsToContents()
-        for col in range(self.model.columnCount()):
-            if self.view.columnWidth(col) > 300:
-                self.view.setColumnWidth(col, 300)
+        self._fit_columns()
         self._update_buttons()
         self.cell_cleared.emit()
 
@@ -231,6 +236,54 @@ class BrowseTab(QWidget):
 
     def _copy_selection(self) -> None:
         copy_as_tsv(self.view)
+
+    def _fit_columns(self) -> None:
+        self.view.resizeColumnsToContents()
+        for col in range(self.model.columnCount()):
+            if self.view.columnWidth(col) > 300:
+                self.view.setColumnWidth(col, 300)
+
+    # ------------------------------------------------------------------ conditional formatting
+    def _format_key(self) -> str | None:
+        if self._db.path is None:
+            return None
+        digest = hashlib.sha1(str(self._db.path).lower().encode("utf-8")).hexdigest()[:16]
+        return f"condFormats/{digest}"
+
+    def _all_format_rules(self) -> dict[str, str]:
+        key = self._format_key()
+        try:
+            data = json.loads(str(settings().value(key, "{}"))) if key else {}
+        except ValueError:
+            data = {}
+        return data if isinstance(data, dict) else {}
+
+    def load_format_rules(self, table: str) -> list[FormatRule]:
+        """Saved conditional formatting rules of ``table`` in this database."""
+        return rules_from_json(self._all_format_rules().get(table))
+
+    def set_format_rules(self, rules: list[FormatRule]) -> None:
+        """Apply and remember the rules of the current table."""
+        table = self.current_table()
+        if not table:
+            return
+        self.model.set_format_rules(rules)
+        self._fit_columns()
+        key = self._format_key()
+        if key:
+            data = self._all_format_rules()
+            data[table] = rules_to_json(rules)
+            settings().setValue(key, json.dumps(data, ensure_ascii=False))
+        self.status_message.emit(t("cf.applied", n=len(rules)))
+
+    def edit_format_rules(self) -> None:
+        """Browse > Conditional formatting… button."""
+        table = self.current_table()
+        if not table:
+            return
+        dialog = CondFormatDialog(table, self.model.columns, self.model.format_rules, self)
+        if dialog.exec() == CondFormatDialog.DialogCode.Accepted:
+            self.set_format_rules(dialog.rules())
 
     def select_cell(self, row: int, column: int) -> None:
         """Programmatically select a cell (used by tests / smoke test)."""

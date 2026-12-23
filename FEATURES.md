@@ -116,7 +116,9 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 
 ## Faz 3 — Cila ve Sunum Hazırlığı (P2)
 
-- [ ] **F28** Koşullu biçimlendirme
+- [x] **F28** Koşullu biçimlendirme
+  - *Veriyi Gözat* → **Koşullu biçim…**: sütun + koşul + arka plan / yazı rengi + kalın; filtre satırıyla aynı söz dizimi (`>1000`, `<=5`, `=İzmir`, `10~20`, `NULL`, `kitap`)
+  - Her hücreye ilk eşleşen kural uygulanır; kurallar veritabanı + tablo başına hatırlanır (yalnızca görünüm, veri değişmez)
 - [ ] **F29** Tercihler diyaloğu
 - [ ] **F30** Test verisi üretici
 - [ ] **F31** Çoklu Browse sekmesi

@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 
 from app.core.query import PLAN_INDEX, PLAN_SCAN, PLAN_TEMP, PlanNode, ScriptResult
 from app.ui.i18n import t
-
 from app.ui.models.query_result_model import QueryResultModel
 from app.ui.widgets.find_bar import FindBar
 from app.ui.widgets.grid_copy import copy_as_tsv, install_copy_menu

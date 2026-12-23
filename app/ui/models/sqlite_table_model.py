@@ -6,13 +6,33 @@ import sqlite3
 from typing import Any
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QFont
 
 from app.core import browse, schema
 from app.core.browse import ROWID_ALIAS, BrowseQuery
+from app.core.cond_format import FormatRule, first_match
 from app.core.database import DatabaseManager
 from app.ui.models.cell_format import cell_role_data, is_blob, is_image, thumbnail
 
 DEFAULT_CHUNK = 1000
+_FORMAT_ROLES = (Qt.ItemDataRole.BackgroundRole, Qt.ItemDataRole.ForegroundRole,
+                 Qt.ItemDataRole.FontRole)
+
+
+def _rule_role_data(rule: FormatRule, role: int):
+    if role == Qt.ItemDataRole.BackgroundRole:
+        return QBrush(QColor(rule.background))
+    if role == Qt.ItemDataRole.ForegroundRole:
+        # readable text on the rule colour, unless the rule sets its own text colour
+        if rule.foreground:
+            return QBrush(QColor(rule.foreground))
+        dark = QColor(rule.background).lightness() > 128
+        return QBrush(QColor("#000000" if dark else "#ffffff"))
+    if role == Qt.ItemDataRole.FontRole and rule.bold:
+        font = QFont()
+        font.setBold(True)
+        return font
+    return None
 
 
 class SqliteTableModel(QAbstractTableModel):
@@ -37,6 +57,7 @@ class SqliteTableModel(QAbstractTableModel):
         self._total = 0
         self._offset = 0  # 1 if the first fetched column is the rowid
         self.editable = False
+        self.format_rules: list[FormatRule] = []
 
     # ------------------------------------------------------------------ setup
     @property
@@ -147,7 +168,20 @@ class SqliteTableModel(QAbstractTableModel):
             return "" if value is None else str(value)
         if role == Qt.ItemDataRole.DecorationRole:
             return thumbnail(value) if is_image(value) else None
+        if self.format_rules and role in _FORMAT_ROLES:
+            rule = first_match(self.format_rules, self._columns[index.column()], value)
+            if rule is not None:
+                styled = _rule_role_data(rule, role)
+                if styled is not None:
+                    return styled
         return cell_role_data(value, role, self.null_text)
+
+    def set_format_rules(self, rules: list[FormatRule]) -> None:
+        """Conditional formatting rules (display only; F28)."""
+        self.format_rules = list(rules)
+        if self._rows:
+            self.dataChanged.emit(self.index(0, 0),
+                                  self.index(len(self._rows) - 1, len(self._columns) - 1))
 
     def headerData(self, section: int, orientation: Qt.Orientation,  # noqa: N802
                    role: int = Qt.ItemDataRole.DisplayRole) -> Any:
