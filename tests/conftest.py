@@ -14,6 +14,14 @@ if str(ROOT) not in sys.path:
 from app.core.database import DatabaseManager  # noqa: E402
 
 
+def pytest_configure(config) -> None:
+    """Silence a deprecation warning raised inside matplotlib's Qt toolbar (not our code)."""
+    config.addinivalue_line(
+        "filterwarnings",
+        "ignore:Enum value .Qt..ApplicationAttribute.AA_UseHighDpiPixmaps:DeprecationWarning",
+    )
+
+
 @pytest.fixture
 def db(tmp_path: Path):
     """An open, empty DatabaseManager on a temporary file."""
