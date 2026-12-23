@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -86,7 +86,8 @@ class PragmasTab(QWidget):
             if isinstance(editor, QCheckBox):
                 editor.setChecked(bool(value))
             elif isinstance(editor, QComboBox):
-                index = editor.findText(str(value))
+                # SQLite answers "delete" while the choices are "DELETE": match ignoring case
+                index = editor.findText(str(value), Qt.MatchFlag.MatchFixedString)
                 if index < 0:
                     editor.addItem(str(value))
                     index = editor.count() - 1
@@ -108,11 +109,14 @@ class PragmasTab(QWidget):
 
     def changed_values(self) -> dict[str, Any]:
         """Pragmas whose editor value differs from the database."""
-        return {
-            p.name: self._editor_value(p.name)
-            for p in pragmas.PRAGMAS
-            if p.kind != "readonly" and self._editor_value(p.name) != self._loaded.get(p.name)
-        }
+        def differs(name: str) -> bool:
+            new, old = self._editor_value(name), self._loaded.get(name)
+            if isinstance(new, str) and isinstance(old, str):
+                return new.upper() != old.upper()
+            return new != old
+
+        return {p.name: self._editor_value(p.name) for p in pragmas.PRAGMAS
+                if p.kind != "readonly" and differs(p.name)}
 
     def _on_save_clicked(self) -> None:
         changes = self.changed_values()

@@ -41,7 +41,7 @@ class MenuMixin:
                                          "tip.write")
         self.revert_action = self._action("act.revert", self.revert_changes, None,
                                           sp.SP_DialogResetButton, "tip.revert")
-        self.quit_action = self._action("act.quit", self.close, QKeySequence.StandardKey.Quit)
+        self.quit_action = self._action("act.quit", self.close, "Ctrl+Q")
         self.import_csv_action = self._action("act.import_csv", self.import_csv)
         self.import_sql_action = self._action("act.import_sql", self.import_sql)
         self.export_csv_action = self._action("act.export_csv", self.export_csv)
@@ -57,8 +57,9 @@ class MenuMixin:
         self.delete_object_action = self._action("act.delete_object", self.delete_selected_object)
         self.create_index_action = self._action("act.create_index",
                                                 lambda: self.create_index(""))
+        # explicit keys: Qt has no standard Preferences/Quit shortcut on Windows
         self.preferences_action = self._action("act.preferences", self.show_preferences,
-                                               QKeySequence.StandardKey.Preferences)
+                                               "Ctrl+,")
         self.vacuum_action = self._action("act.vacuum", self.compact_database)
         self.integrity_action = self._action("act.integrity", self.integrity_check)
         self.fk_check_action = self._action("act.fk_check", self.foreign_key_check)
