@@ -7,9 +7,7 @@ from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QStyle
 
 from app.ui import theme
-from app.ui.app_settings import settings
 from app.ui.i18n import t
-from app.ui.widgets.sql_editor import SqlEditor
 
 
 class MenuMixin:
@@ -138,19 +136,3 @@ class MenuMixin:
         toolbar.addSeparator()
         toolbar.addAction(self.create_table_action)
         toolbar.addAction(self.er_action)
-
-    def show_er_diagram(self) -> None:
-        """Tools > ER Diagram: switch to the diagram tab."""
-        self.tabs.setCurrentWidget(self.er_tab)
-        self.er_tab.ensure_built()
-
-    def set_theme(self, name: str) -> None:
-        """View > Theme: switch between light and dark immediately and remember it."""
-        active = theme.apply_theme(name)
-        settings().setValue("theme", active)
-        self.theme_actions[active].setChecked(True)
-        colors = theme.editor_colors()
-        for editor in self.findChildren(SqlEditor):
-            editor.set_colors(colors)
-        self.er_tab.view.scene().update()
-        self.statusBar().showMessage(t("status.theme", name=t(f"theme.{active}")), 3000)

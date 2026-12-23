@@ -11,7 +11,6 @@ from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
-    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -19,13 +18,13 @@ from PySide6.QtWidgets import (
 )
 
 from app import APP_NAME, __version__
-from app.core import schema
 from app.core.database import DatabaseManager
 from app.core.history import QueryHistory, default_history_path
 from app.ui.app_settings import settings
 from app.ui.db_signals import DbSignals
 from app.ui.i18n import load_language, t
 from app.ui.format_actions import FormatActionsMixin
+from app.ui.main_features import FeaturesMixin
 from app.ui.main_actions import DatabaseActionsMixin
 from app.ui.main_menus import MenuMixin
 from app.ui import theme
@@ -45,7 +44,8 @@ DB_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".db3", ".s3db", ".sl3"}
 TAB_STRUCTURE, TAB_BROWSE, TAB_PRAGMAS, TAB_SQL, TAB_ER = range(5)
 
 
-class MainWindow(MenuMixin, FormatActionsMixin, DatabaseActionsMixin, QMainWindow):
+class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMixin,
+                 QMainWindow):
     """The PyDB Browser main window."""
 
     def __init__(self) -> None:
@@ -140,18 +140,6 @@ class MainWindow(MenuMixin, FormatActionsMixin, DatabaseActionsMixin, QMainWindo
         self.er_tab.schema_changed()
         self._update_completion()
 
-    def _update_completion(self) -> None:
-        columns: dict[str, list[str]] = {}
-        views: set[str] = set()
-        if self.db.is_open:
-            try:
-                columns = {name: [c.name for c in cols]
-                           for name, cols in schema.get_schema_map(self.db).items()}
-                views = set(schema.list_views(self.db))
-            except sqlite3.Error as exc:
-                log.warning("completion schema not loaded: %s", exc)
-        self.sql_tab.set_schema(columns, views)
-
     def _update_state(self) -> None:
         is_open = self.db.is_open
         dirty = self.db.in_transaction
@@ -186,26 +174,6 @@ class MainWindow(MenuMixin, FormatActionsMixin, DatabaseActionsMixin, QMainWindo
                 self._schema_pending = False
                 self._refresh_schema()
         self._update_state()
-
-    def _on_query_run(self, sql: str) -> None:
-        self.history_dock.add_query(sql, self.db.path.name if self.db.path else "")
-
-    def open_sql_text(self, sql: str) -> None:
-        """Show SQL (e.g. from the history) in the Execute SQL tab."""
-        self.tabs.setCurrentWidget(self.sql_tab)
-        self.sql_tab.open_text(sql)
-
-    def save_favorite(self, sql: str) -> None:
-        """Ask for a title and store the SQL as a favourite snippet."""
-        first_line = " ".join(sql.split())[:40]
-        title, ok = QInputDialog.getText(self, t("history.favorite"),
-                                         t("history.favorite_title"), text=first_line)
-        if ok:
-            self.history_dock.add_favorite(sql, title,
-                                           self.db.path.name if self.db.path else "")
-            self.history_dock.show()
-            self.history_dock.raise_()
-            self.statusBar().showMessage(t("status.favorite_saved"), 4000)
 
     def _on_tab_changed(self, _index: int) -> None:
         if self.tabs.currentWidget() is self.er_tab:

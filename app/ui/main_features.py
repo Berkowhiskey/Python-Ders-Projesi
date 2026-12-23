@@ -1,0 +1,68 @@
+"""Phase 2 feature actions of the main window: themes, history, completion, ER (mixin)."""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+
+from PySide6.QtWidgets import QInputDialog
+
+from app.core import schema
+from app.ui import theme
+from app.ui.app_settings import settings
+from app.ui.i18n import t
+from app.ui.widgets.sql_editor import SqlEditor
+
+log = logging.getLogger(__name__)
+
+
+class FeaturesMixin:
+    """Needs the widgets created by :class:`MainWindow`."""
+
+    def show_er_diagram(self) -> None:
+        """Tools > ER Diagram: switch to the diagram tab."""
+        self.tabs.setCurrentWidget(self.er_tab)
+        self.er_tab.ensure_built()
+
+    def set_theme(self, name: str) -> None:
+        """View > Theme: switch between light and dark immediately and remember it."""
+        active = theme.apply_theme(name)
+        settings().setValue("theme", active)
+        self.theme_actions[active].setChecked(True)
+        colors = theme.editor_colors()
+        for editor in self.findChildren(SqlEditor):
+            editor.set_colors(colors)
+        self.er_tab.view.scene().update()
+        self.statusBar().showMessage(t("status.theme", name=t(f"theme.{active}")), 3000)
+
+    def _update_completion(self) -> None:
+        columns: dict[str, list[str]] = {}
+        views: set[str] = set()
+        if self.db.is_open:
+            try:
+                columns = {name: [c.name for c in cols]
+                           for name, cols in schema.get_schema_map(self.db).items()}
+                views = set(schema.list_views(self.db))
+            except sqlite3.Error as exc:
+                log.warning("completion schema not loaded: %s", exc)
+        self.sql_tab.set_schema(columns, views)
+
+    def _on_query_run(self, sql: str) -> None:
+        self.history_dock.add_query(sql, self.db.path.name if self.db.path else "")
+
+    def open_sql_text(self, sql: str) -> None:
+        """Show SQL (e.g. from the history) in the Execute SQL tab."""
+        self.tabs.setCurrentWidget(self.sql_tab)
+        self.sql_tab.open_text(sql)
+
+    def save_favorite(self, sql: str) -> None:
+        """Ask for a title and store the SQL as a favourite snippet."""
+        first_line = " ".join(sql.split())[:40]
+        title, ok = QInputDialog.getText(self, t("history.favorite"),
+                                         t("history.favorite_title"), text=first_line)
+        if ok:
+            self.history_dock.add_favorite(sql, title,
+                                           self.db.path.name if self.db.path else "")
+            self.history_dock.show()
+            self.history_dock.raise_()
+            self.statusBar().showMessage(t("status.favorite_saved"), 4000)
