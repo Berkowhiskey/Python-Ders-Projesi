@@ -139,13 +139,13 @@ class CreateTableDialog(QDialog):
         layout.addWidget(splitter, 1)
 
         self.error_label = QLabel()
-        self.error_label.setStyleSheet("color: #c00000;")
+        self.error_label.setObjectName("errorLabel")
         self.error_label.setWordWrap(True)
         layout.addWidget(self.error_label)
         if self.modify_mode:
             hint = QLabel(t("dlg.modify_hint"))
             hint.setWordWrap(True)
-            hint.setStyleSheet("color: gray;")
+            hint.setObjectName("hintLabel")
             layout.addWidget(hint)
         self.button_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel

@@ -64,7 +64,7 @@ class PragmasTab(QWidget):
         layout.addLayout(buttons)
         note = QLabel(t("pragma.note"))
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray;")
+        note.setObjectName("hintLabel")
         layout.addWidget(note)
         layout.addStretch()
         self.refresh()

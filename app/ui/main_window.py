@@ -24,6 +24,7 @@ from app.ui.db_signals import DbSignals
 from app.ui.i18n import load_language, t
 from app.ui.main_actions import DatabaseActionsMixin
 from app.ui.main_menus import MenuMixin
+from app.ui import theme
 from app.ui.tabs.browse_tab import BrowseTab
 from app.ui.tabs.er_tab import ErTab
 from app.ui.tabs.pragmas_tab import PragmasTab
@@ -45,6 +46,7 @@ class MainWindow(MenuMixin, DatabaseActionsMixin, QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         load_language(settings().value("language", "tr"))
+        theme.apply_theme(settings().value("theme", "light"))
         self.db = DatabaseManager()
         self.signals = DbSignals(self.db, self)
         self.setAcceptDrops(True)

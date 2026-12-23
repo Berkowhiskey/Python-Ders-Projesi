@@ -117,7 +117,7 @@ class ImportCsvDialog(QDialog):
         self.preview = QTableWidget()
         layout.addWidget(self.preview, 1)
         self.status = QLabel()
-        self.status.setStyleSheet("color: #c00000;")
+        self.status.setObjectName("errorLabel")
         layout.addWidget(self.status)
         self.button_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel

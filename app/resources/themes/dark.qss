@@ -1,0 +1,12 @@
+/* PyDB Browser - dark theme */
+QLabel#errorLabel { color: #ff7b7b; }
+QLabel#hintLabel { color: #9aa0a6; }
+QToolBar { spacing: 3px; border-bottom: 1px solid #1a1b1e; }
+QTabBar::tab:selected { font-weight: bold; }
+QDockWidget::title { padding: 4px; background: #26282c; }
+QToolTip { color: #e3e3e3; background-color: #3a3d42; border: 1px solid #5a5e65; }
+QHeaderView::section { background-color: #34373c; color: #e3e3e3; border: 0;
+                       border-right: 1px solid #23252a; border-bottom: 1px solid #23252a;
+                       padding: 3px; }
+QTableView { gridline-color: #3b3e44; }
+QMenu::separator { height: 1px; background: #4a4d53; margin: 4px 8px; }

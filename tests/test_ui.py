@@ -48,6 +48,8 @@ def window(qapp, tmp_path, monkeypatch):
     yield win
     win.db.rollback() if win.db.is_open else None
     win.close()
+    win.deleteLater()
+    qapp.processEvents()
 
 
 def test_open_shows_schema_everywhere(window):
@@ -348,3 +350,33 @@ def test_er_diagram_tab(window, qapp, tmp_path):
     # double click on a box browses the table
     view.table_activated.emit("kategoriler")
     assert window.browse_tab.current_table() == "kategoriler"
+
+
+def test_theme_switch(window, qapp):
+    from app.ui import theme
+    from app.ui.app_settings import settings
+
+    page = window.sql_tab.current_page()
+    window.set_theme("dark")
+    try:
+        assert theme.is_dark() and settings().value("theme") == "dark"
+        assert qapp.palette().window().color().lightness() < 100
+        assert page.editor.colors == theme.DARK_EDITOR_COLORS
+        assert window.theme_actions["dark"].isChecked()
+        new_page = window.sql_tab.new_page()
+        assert new_page.editor.colors["keyword"] == theme.DARK_EDITOR_COLORS["keyword"]
+        assert "errorLabel" in qapp.styleSheet()
+    finally:
+        window.set_theme("light")
+    assert qapp.palette().window().color().lightness() > 150
+    assert page.editor.colors == theme.LIGHT_EDITOR_COLORS
+    assert theme.apply_theme("bogus") == "light"
+
+
+def test_display_text_formats(qapp):
+    from app.ui.models.cell_format import display_text
+
+    assert display_text(5583.849999999999) == "5583.85"
+    assert display_text(2.0) == "2.0" and display_text(0.1 + 0.2) == "0.3"
+    assert display_text(None, "∅") == "∅" and display_text("a\nb") == "a ⏎ b"
+    assert "5" in display_text(b"\x00" * 5)

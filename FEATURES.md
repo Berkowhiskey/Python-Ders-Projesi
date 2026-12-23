@@ -62,7 +62,9 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 
 - [ ] **F16** Plot paneli
 - [ ] **F17** Ek export formatları (JSON, Markdown, HTML, INSERT olarak kopyala)
-- [ ] **F18** Koyu / Açık tema
+- [x] **F18** Koyu / Açık tema
+  - *Görünüm > Tema > Açık / Koyu*: anında geçiş, tercih QSettings'te saklanır (açılışta uygulanır)
+  - Fusion paleti + `app/resources/themes/light.qss` / `dark.qss`; SQL editör renk şeması, ER diyagramı ve hata/ipucu etiketleri de temaya uyar
 - [ ] **F19** Sorgu geçmişi ve favoriler *(core hazır: `app/core/history.py`; arayüz yok)*
 - [ ] **F20** SQL otomatik tamamlama
 - [ ] **F21** Editör geliştirmeleri (Bul/Değiştir, yorum satırı, biçimlendirme)

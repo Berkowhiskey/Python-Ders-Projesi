@@ -10,6 +10,11 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "filter.image": ("PNG görüntüsü (*.png);;SVG çizimi (*.svg)",
                      "PNG image (*.png);;SVG drawing (*.svg)"),
     "filter.png": ("PNG görüntüsü (*.png)", "PNG image (*.png)"),
+    # F18 themes
+    "menu.theme": ("Tema", "Theme"),
+    "theme.light": ("Açık", "Light"),
+    "theme.dark": ("Koyu", "Dark"),
+    "status.theme": ("Tema: {name}", "Theme: {name}"),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

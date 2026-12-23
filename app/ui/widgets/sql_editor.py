@@ -18,6 +18,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
 
+from app.ui.theme import LIGHT_EDITOR_COLORS, editor_colors
+
 SQL_KEYWORDS = (
     "ABORT ACTION ADD AFTER ALL ALTER ALWAYS ANALYZE AND AS ASC ATTACH AUTOINCREMENT BEFORE "
     "BEGIN BETWEEN BY CASCADE CASE CAST CHECK COLLATE COLUMN COMMIT CONFLICT CONSTRAINT CREATE "
@@ -41,11 +43,7 @@ SQL_FUNCTIONS = (
     "json_array row_number rank dense_rank lag lead first_value last_value"
 ).split()
 
-LIGHT_COLORS = {
-    "keyword": "#0033b3", "type": "#7a3e9d", "function": "#00627a", "string": "#067d17",
-    "number": "#1750eb", "comment": "#8c8c8c", "identifier": "#871094",
-    "line_bg": "#f5f5f5", "line_fg": "#999999", "current_line": "#fffbe0", "error_line": "#ffd6d6",
-}
+LIGHT_COLORS = LIGHT_EDITOR_COLORS
 
 
 class SqlHighlighter(QSyntaxHighlighter):
@@ -126,7 +124,7 @@ class SqlEditor(QPlainTextEdit):
         self.setFont(font)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
-        self.colors = dict(LIGHT_COLORS)
+        self.colors = editor_colors()
         self.highlighter = SqlHighlighter(self.document(), self.colors)
         self._line_area = _LineNumberArea(self)
         self._error_line: int | None = None

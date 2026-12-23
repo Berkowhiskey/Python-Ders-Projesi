@@ -12,7 +12,7 @@ from app.ui.i18n import t
 
 IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"BM")
 NULL_COLOR = QColor(150, 150, 150)
-BLOB_COLOR = QColor(110, 110, 160)
+BLOB_COLOR = QColor(128, 128, 196)
 MAX_DISPLAY_CHARS = 500
 
 
@@ -36,7 +36,7 @@ def display_text(value: Any, null_text: str = "NULL") -> str:
     if isinstance(value, float):
         if math.isfinite(value) and value == int(value) and abs(value) < 1e15:
             return f"{value:.1f}"
-        return repr(value)
+        return format(value, ".15g")  # hides binary noise such as 5583.849999999999
     text = str(value)
     if len(text) > MAX_DISPLAY_CHARS:
         text = text[:MAX_DISPLAY_CHARS] + "…"

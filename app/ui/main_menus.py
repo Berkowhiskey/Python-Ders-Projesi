@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QStyle
 
+from app.ui import theme
+from app.ui.app_settings import settings
 from app.ui.i18n import t
+from app.ui.widgets.sql_editor import SqlEditor
 
 
 class MenuMixin:
@@ -93,6 +96,17 @@ class MenuMixin:
         view_menu = bar.addMenu(t("menu.view"))
         for dock in (self.edit_cell_dock, self.schema_dock, self.sql_log_dock):
             view_menu.addAction(dock.toggleViewAction())
+        view_menu.addSeparator()
+        theme_menu = view_menu.addMenu(t("menu.theme"))
+        self.theme_group = QActionGroup(self)
+        self.theme_actions: dict[str, QAction] = {}
+        for name in theme.THEMES:
+            action = theme_menu.addAction(t(f"theme.{name}"))
+            action.setCheckable(True)
+            action.setChecked(name == theme.current_theme())
+            action.triggered.connect(lambda _checked=False, n=name: self.set_theme(n))
+            self.theme_group.addAction(action)
+            self.theme_actions[name] = action
 
         tools_menu = bar.addMenu(t("menu.tools"))
         for action in (self.vacuum_action, self.integrity_action, self.fk_check_action):
@@ -118,3 +132,14 @@ class MenuMixin:
         """Tools > ER Diagram: switch to the diagram tab."""
         self.tabs.setCurrentWidget(self.er_tab)
         self.er_tab.ensure_built()
+
+    def set_theme(self, name: str) -> None:
+        """View > Theme: switch between light and dark immediately and remember it."""
+        active = theme.apply_theme(name)
+        settings().setValue("theme", active)
+        self.theme_actions[active].setChecked(True)
+        colors = theme.editor_colors()
+        for editor in self.findChildren(SqlEditor):
+            editor.set_colors(colors)
+        self.er_tab.view.scene().update()
+        self.statusBar().showMessage(t("status.theme", name=t(f"theme.{active}")), 3000)
