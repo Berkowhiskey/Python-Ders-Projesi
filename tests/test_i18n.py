@@ -8,7 +8,7 @@ from pathlib import Path
 from app.ui import i18n
 
 ROOT = Path(__file__).resolve().parent.parent
-KEY_CALL = re.compile(r"""\bt\(\s*["']([a-z_]+\.[a-z0-9_.]+)["']""")
+KEY_CALL = re.compile(r"""\bt\(\s*["']([a-z_]+\.[a-z0-9_.]*[a-z0-9_])["']""")
 
 
 def _used_keys() -> set[str]:
@@ -28,6 +28,9 @@ def dynamic_keys() -> set[str]:
     keys |= {f"{p}.{f}" for p in ("act.export", "filter") for f in ("json", "markdown", "html")}
     keys = {k.replace("act.export.", "act.export_") for k in keys}
     keys |= {f"plot.{c}" for c in ("line", "scatter", "bar")}
+    from app.core import fake_data
+
+    keys |= {f"fake.kind.{getattr(fake_data, n)}" for n in dir(fake_data) if n.startswith("K_")}
     for section, shortcut, description in SHORTCUTS:
         keys |= {section, description}
         if shortcut.startswith("keys."):

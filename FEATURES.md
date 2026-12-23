@@ -122,6 +122,9 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [x] **F29** Tercihler diyaloğu
   - *Düzen > Tercihler…* (`Ctrl+,`): SQL editörü yazı boyutu, **arayüz yazı boyutu** (projeksiyon için), varsayılan CSV kodlaması, lazy-loading parça boyutu, NULL gösterim metni; *Restore Defaults*
   - Değişiklikler anında tüm açık editörlere/ızgaralara uygulanır ve QSettings'te saklanır
-- [ ] **F30** Test verisi üretici
+- [x] **F30** Test verisi üretici
+  - *Araçlar > Test Verisi Üret…* (veya Veriyi Gözat ızgarasında sağ tık): tablo + satır sayısı (1–100.000), canlı **önizleme**
+  - Sütun adı/tipinden gerçekçi Türkçe veri: ad, soyad, şehir, e-posta (aynı satırdaki ada göre), telefon, adres, tarih, fiyat, adet, durum…
+  - INTEGER PRIMARY KEY otomatik; **yabancı anahtarlar** üst tablodaki mevcut değerlerden; UNIQUE/CHECK'i bozan satırlar atlanıp yeniden üretilir; Geri Al ile geri alınabilir
 - [ ] **F31** Çoklu Browse sekmesi
 - [ ] **F32** README, FEATURES.md, DEMO.md

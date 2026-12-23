@@ -7,14 +7,15 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QProcess
+from PySide6.QtCore import QProcess, Qt
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from app import APP_NAME
-from app.core import schema
+from app.core import fake_data, schema
 from app.core.stats import database_stats
 from app.ui import preferences, theme
 from app.ui.app_settings import settings
+from app.ui.dialogs.fake_data_dialog import FakeDataDialog
 from app.ui.dialogs.help_dialogs import ShortcutsDialog
 from app.ui.dialogs.preferences_dialog import PreferencesDialog
 from app.ui.dialogs.stats_dialog import StatsDialog
@@ -172,3 +173,28 @@ class FeaturesMixin:
             page.result_model.null_text = prefs.null_text
             page.result_view.viewport().update()
         self.statusBar().showMessage(t("status.preferences_saved"), 4000)
+
+    # ------------------------------------------------------------------ test data (F30)
+    def generate_test_data(self, table: str = "") -> None:
+        """Tools > Generate Test Data: insert realistic fake rows into a table."""
+        tables = schema.list_tables(self.db) if self.db.is_open else []
+        if not tables:
+            QMessageBox.information(self, APP_NAME, t("msg.no_tables"))
+            return
+        current = table or self.browse_tab.current_table() or ""
+        dialog = FakeDataDialog(self.db, tables, current, self)
+        if dialog.exec() != FakeDataDialog.DialogCode.Accepted:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            inserted = fake_data.insert_fake_rows(self.db, dialog.table(), dialog.count())
+        except ValueError as exc:
+            QMessageBox.warning(self, APP_NAME, t("fake.missing_parent", tables=str(exc)))
+            return
+        except sqlite3.Error as exc:
+            self.show_error(exc)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.browse_table(dialog.table())
+        self.statusBar().showMessage(t("fake.done", n=inserted, table=dialog.table()), 8000)

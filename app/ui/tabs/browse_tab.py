@@ -41,6 +41,7 @@ class BrowseTab(QWidget):
     """Shows one table or view at a time."""
 
     current_cell_changed = Signal(object, bool)  # value, editable
+    fake_data_requested = Signal(str)  # table name
     cell_cleared = Signal()
     status_message = Signal(str)
 
@@ -90,7 +91,8 @@ class BrowseTab(QWidget):
         self.view.selectionModel().currentChanged.connect(self._on_current_changed)
         self.header.filters_changed.connect(self._on_filters_changed)
         layout.addWidget(self.view)
-        install_copy_menu(self.view, lambda: self.current_table() or "table")
+        install_copy_menu(self.view, lambda: self.current_table() or "table",
+                          self._extend_context_menu)
         copy = QShortcut(QKeySequence.StandardKey.Copy, self.view, self._copy_selection)
         copy.setContext(Qt.ShortcutContext.WidgetShortcut)
         refresh = QShortcut(QKeySequence(Qt.Key.Key_F5), self, self.reload)
@@ -238,6 +240,13 @@ class BrowseTab(QWidget):
 
     def _copy_selection(self) -> None:
         copy_as_tsv(self.view)
+
+    def _extend_context_menu(self, menu) -> None:
+        menu.addSeparator()
+        menu.addAction(t("cf.button"), self.edit_format_rules)
+        if self.model.editable:
+            menu.addAction(t("act.fake_data"),
+                           lambda: self.fake_data_requested.emit(self.current_table()))
 
     def _fit_columns(self) -> None:
         self.view.resizeColumnsToContents()

@@ -866,3 +866,28 @@ def test_preferences_dialog_applies_everywhere(window, qapp, monkeypatch):
     finally:
         window.apply_preferences(preferences.save(preferences.Preferences()))
     assert qapp.font().pointSize() == original_font
+
+
+def test_generate_test_data(window, qapp, monkeypatch):
+    from app.ui.dialogs.fake_data_dialog import FakeDataDialog
+
+    seen = []
+
+    def accept(dialog):
+        seen.append(dialog)
+        assert dialog.table() == "siparisler" and dialog.preview.rowCount() == 6
+        assert "musteri_id" in dialog.preview.horizontalHeaderItem(0).text()
+        dialog.count_spin.setValue(250)
+        return FakeDataDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(FakeDataDialog, "exec", accept)
+    window.browse_table("siparisler")
+    window.generate_test_data()
+    assert seen and window.db.fetchone("SELECT COUNT(*) FROM siparisler") == (750,)
+    assert window.browse_tab.model.total_rows == 750
+    assert window.windowTitle().endswith("*")
+    window.db.rollback()
+    window.sql_tab.run_sql("CREATE TABLE ebeveyn (id INTEGER PRIMARY KEY); "
+                           "CREATE TABLE cocuk (eid INTEGER NOT NULL REFERENCES ebeveyn(id))")
+    dialog = FakeDataDialog(window.db, ["cocuk"], "cocuk", window)
+    assert not dialog.ok_button.isEnabled() and "ebeveyn" in dialog.plan_label.text()

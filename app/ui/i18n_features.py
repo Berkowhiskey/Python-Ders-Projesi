@@ -233,6 +233,49 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
                    "Changes apply immediately and are kept for the next start. A large "
                    "interface font is handy on a projector."),
     "status.preferences_saved": ("Tercihler kaydedildi.", "Preferences saved."),
+    # F30 test data
+    "act.fake_data": ("Test Verisi Üret…", "Generate Test Data…"),
+    "fake.title": ("Test verisi üret", "Generate test data"),
+    "fake.count": ("Satır sayısı:", "Number of rows:"),
+    "fake.regenerate": ("Önizlemeyi yenile", "New preview"),
+    "fake.generate": ("Üret", "Generate"),
+    "fake.fk": ("yabancı anahtar", "foreign key"),
+    "fake.plan": ("{n} sütun doldurulacak. Değerler sütun adı ve tipinden tahmin edilir "
+                  "(ad, soyad, şehir, e-posta, telefon, tarih, fiyat…); yabancı anahtarlar "
+                  "üst tablodaki mevcut değerlerden seçilir, INTEGER PRIMARY KEY otomatiktir.",
+                  "{n} columns will be filled. Values are guessed from the column name and "
+                  "type (name, surname, city, e-mail, phone, date, price…); foreign keys take "
+                  "existing parent values, INTEGER PRIMARY KEY is automatic."),
+    "fake.note": ("UNIQUE/CHECK kısıtlarını bozan satırlar atlanır. Eklenen satırlar "
+                  "Değişiklikleri Geri Al ile geri alınabilir.",
+                  "Rows breaking UNIQUE/CHECK constraints are skipped. Inserted rows can be "
+                  "undone with Revert Changes."),
+    "fake.kind.first_name": ("ad", "first name"),
+    "fake.kind.last_name": ("soyad", "last name"),
+    "fake.kind.full_name": ("ad soyad", "full name"),
+    "fake.kind.email": ("e-posta", "e-mail"),
+    "fake.kind.phone": ("telefon", "phone"),
+    "fake.kind.city": ("şehir", "city"),
+    "fake.kind.address": ("adres", "address"),
+    "fake.kind.date": ("tarih", "date"),
+    "fake.kind.datetime": ("tarih-saat", "date-time"),
+    "fake.kind.money": ("tutar", "amount"),
+    "fake.kind.quantity": ("adet", "quantity"),
+    "fake.kind.age": ("yaş", "age"),
+    "fake.kind.bool": ("0/1", "0/1"),
+    "fake.kind.status": ("durum", "status"),
+    "fake.kind.url": ("web adresi", "URL"),
+    "fake.kind.text": ("metin", "text"),
+    "fake.kind.sentence": ("cümle", "sentence"),
+    "fake.kind.int": ("tam sayı", "integer"),
+    "fake.kind.real": ("ondalık sayı", "decimal"),
+    "fake.kind.blob": ("rastgele bayt", "random bytes"),
+    "fake.kind.country": ("ülke", "country"),
+    "fake.missing_parent": ("Önce üst tabloya veri ekleyin (zorunlu yabancı anahtar): {tables}",
+                            "Add data to the parent table first (required foreign key): "
+                            "{tables}"),
+    "fake.done": ("{n} test satırı '{table}' tablosuna eklendi (Yaz ile kalıcı olur).",
+                  "{n} test rows added to '{table}' (Write Changes makes them permanent)."),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),

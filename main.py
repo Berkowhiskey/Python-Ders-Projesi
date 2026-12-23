@@ -131,9 +131,18 @@ def run_smoke_test(window, app: QApplication, db_path: str | None) -> None:
             stats_dialog.show()
             app.processEvents()
             stats_dialog.close()
+            from app.core import fake_data
+            from app.ui.dialogs.fake_data_dialog import FakeDataDialog
+            from app.ui.dialogs.preferences_dialog import PreferencesDialog
+            from app.ui.preferences import current as current_preferences
+
+            assert fake_data.insert_fake_rows(db, tables[0], 20) > 0, "no test data inserted"
+            window.browse_tab.edit_format_rules  # noqa: B018 - attribute exists
             from app.ui.dialogs.help_dialogs import AboutDialog, ShortcutsDialog
 
-            for help_dialog in (ShortcutsDialog(window), AboutDialog(window)):
+            for help_dialog in (ShortcutsDialog(window), AboutDialog(window),
+                                FakeDataDialog(db, tables, tables[0], window),
+                                PreferencesDialog(current_preferences(), window)):
                 help_dialog.show()
                 app.processEvents()
                 help_dialog.close()

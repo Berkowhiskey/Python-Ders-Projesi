@@ -121,6 +121,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         st.create_index_requested.connect(self.create_index)
         self.browse_tab.current_cell_changed.connect(self.edit_cell_dock.set_value)
         self.browse_tab.cell_cleared.connect(self.edit_cell_dock.clear)
+        self.browse_tab.fake_data_requested.connect(self.generate_test_data)
         self.browse_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         self.edit_cell_dock.value_applied.connect(self.browse_tab.apply_cell_value)
         self.pragmas_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
