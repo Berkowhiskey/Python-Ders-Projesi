@@ -107,7 +107,7 @@ def infer_column_types(rows: Iterable[Sequence[str]], width: int) -> list[str]:
                 kinds[i] = "REAL" if _REAL.fullmatch(value) else "TEXT"
             elif kinds[i] == "REAL" and not _REAL.fullmatch(value):
                 kinds[i] = "TEXT"
-    return [k if s else "TEXT" for k, s in zip(kinds, seen)]
+    return [k if s else "TEXT" for k, s in zip(kinds, seen, strict=True)]
 
 
 def import_csv(
@@ -131,7 +131,7 @@ def import_csv(
         names = list(column_names)
     if create_table:
         types = list(column_types or infer_column_types(sample, len(names)))
-        cols = ", ".join(f"{quote_identifier(n)} {t}" for n, t in zip(names, types))
+        cols = ", ".join(f"{quote_identifier(n)} {t}" for n, t in zip(names, types, strict=True))
         target_cols = names
     else:
         target_cols = schema.get_column_names(db, table)
