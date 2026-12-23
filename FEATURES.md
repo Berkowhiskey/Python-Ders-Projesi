@@ -60,7 +60,11 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 
 ## Faz 2 — Farklılaştırıcılar (P1)
 
-- [ ] **F16** Plot paneli
+- [x] **F16** Plot paneli
+  - **Grafik** paneli (*Görünüm > Grafik*): kaynak **Veriyi Gözat** ızgarası veya **SQL sonucu** (aktif sekmeye göre otomatik geçer)
+  - X ekseni: herhangi bir sütun veya satır numarası (sayı, **tarih** ve kategori otomatik algılanır); Y: bir veya birden çok sayısal sütun
+  - **Çizgi / Nokta / Çubuk** (çoklu seride gruplu çubuk), yakınlaştır/kaydır araç çubuğu, **PNG kaydet**; tema renklerine uyar
+  - "Tüm satırları yükle" ile Browse'da lazy-loading sınırının ötesi (en fazla 50.000 satır)
 - [x] **F17** Ek export formatları (JSON, Markdown, HTML, INSERT olarak kopyala)
   - *Dosya > Dışa Aktar > Tabloyu JSON / Markdown / HTML olarak*: tablo veya görünüm, satırlar parça parça akıtılır; HTML stilli tek sayfa, BLOB'lar JSON'da base64
   - *Dosya > İçe Aktar > JSON dosyasından tablo*: nesne dizisi (veya `{"ad": [...]}`) → yeni tablo (tip tahmini) ya da mevcut tabloya eşleşen sütunlarla ekleme; `.json` sürükle-bırak

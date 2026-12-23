@@ -117,6 +117,13 @@ def run_smoke_test(window, app: QApplication, db_path: str | None) -> None:
             assert result is not None and result.error is None, "SQL execution failed"
             app.processEvents()
             assert db.in_transaction, "write did not start a transaction"
+            window.show_plot()
+            app.processEvents()
+            assert window.plot_dock.canvas is not None, "plot dock did not draw"
+            page = window.sql_tab.current_page()
+            page.find_bar.show_bar(replace=True)
+            page.editor.format_sql()
+            window.sql_tab.explain_current()
             page = window.sql_tab.current_page()
             page.editor.setPlainText("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL "
                                      "SELECT x + 1 FROM c) SELECT COUNT(*) FROM c;")

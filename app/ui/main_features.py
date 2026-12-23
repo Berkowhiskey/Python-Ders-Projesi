@@ -14,6 +14,7 @@ from app.ui.i18n import t
 from app.ui.widgets.sql_editor import SqlEditor
 
 log = logging.getLogger(__name__)
+PLOT_MAX_ROWS = 50_000
 
 
 class FeaturesMixin:
@@ -33,6 +34,8 @@ class FeaturesMixin:
         for editor in self.findChildren(SqlEditor):
             editor.set_colors(colors)
         self.er_tab.view.scene().update()
+        if self.plot_dock.canvas is not None:
+            self.plot_dock.draw()
         self.statusBar().showMessage(t("status.theme", name=t(f"theme.{active}")), 3000)
 
     def _update_completion(self) -> None:
@@ -66,3 +69,22 @@ class FeaturesMixin:
             self.history_dock.show()
             self.history_dock.raise_()
             self.statusBar().showMessage(t("status.favorite_saved"), 4000)
+
+    def plot_data(self, source: str, load_all: bool) -> tuple[str, list[str], list]:
+        """Data for the Plot dock: the SQL result grid or the Browse Data grid."""
+        if source == "sql":
+            model = self.sql_tab.current_page().result_model
+            return t("plot.source_sql"), model.columns, model.rows
+        model = self.browse_tab.model
+        if load_all and not self._busy:
+            model.fetch_all_until(PLOT_MAX_ROWS)
+        width = model.columnCount()
+        rows = [[model.value(r, c) for c in range(width)] for r in range(model.rowCount())]
+        return model.table or "", model.columns, rows
+
+    def show_plot(self) -> None:
+        """View > Plot: open the plot dock for the visible grid."""
+        self.plot_dock.show()
+        self.plot_dock.raise_()
+        self.plot_dock.set_source("sql" if self.tabs.currentWidget() is self.sql_tab
+                                  else "browse")

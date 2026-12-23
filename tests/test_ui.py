@@ -634,3 +634,32 @@ def test_extra_formats_and_copy_as(window, qapp, tmp_path, monkeypatch):
     page.result_view.selectAll()
     copy_as_markdown(page.result_view)
     assert qapp.clipboard().text().startswith("| id | ad |")
+
+
+def test_plot_dock(window, qapp, tmp_path):
+    from app.core.plot_data import X_CATEGORY, X_DATE
+
+    dock = window.plot_dock
+    window.browse_table("urunler")
+    window.show_plot()
+    assert dock.canvas is not None and dock.source_combo.currentData() == "browse"
+    assert dock.selected_y_names() == ["fiyat"]  # ids are skipped by default
+    ax = dock.figure.axes[0]
+    assert len(ax.lines) == 1 and len(ax.lines[0].get_xdata()) == 45
+    dock.x_combo.setCurrentText("ad")
+    assert dock.current_data().x_kind == X_CATEGORY
+    dock.chart_combo.setCurrentIndex(dock.chart_combo.findData("bar"))
+    assert len(dock.figure.axes[0].patches) == 45
+    png = tmp_path / "plot.png"
+    dock.save_png(png)
+    assert png.read_bytes()[:4] == b"\x89PNG"
+
+    window.sql_tab.run_sql("SELECT tarih, toplam, durum FROM siparisler ORDER BY id LIMIT 40")
+    dock.set_source("sql")
+    dock.x_combo.setCurrentText("tarih")
+    data = dock.current_data()
+    assert data.x_kind == X_DATE and len(data.x) == 40 and data.series[0].name == "toplam"
+    window.set_theme("dark")
+    window.set_theme("light")  # redraw with both palettes must not fail
+    dock.y_list.item(1).setCheckState(Qt.CheckState.Unchecked)
+    assert "Y" in dock.info.text() or "sütun" in dock.info.text()

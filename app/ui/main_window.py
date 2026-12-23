@@ -35,6 +35,7 @@ from app.ui.tabs.sql_tab import SqlTab
 from app.ui.tabs.structure_tab import StructureTab
 from app.ui.widgets.edit_cell_dock import EditCellDock
 from app.ui.widgets.history_dock import HistoryDock
+from app.ui.widgets.plot_dock import PlotDock
 from app.ui.widgets.schema_dock import SchemaDock
 from app.ui.widgets.sql_log_dock import SqlLogDock
 
@@ -76,11 +77,13 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         self.schema_dock = SchemaDock(self.db, self)
         self.sql_log_dock = SqlLogDock(self)
         self.history_dock = HistoryDock(QueryHistory(default_history_path()), self)
+        self.plot_dock = PlotDock(self.plot_data, self)
         right = Qt.DockWidgetArea.RightDockWidgetArea
         self.addDockWidget(right, self.edit_cell_dock)
         self.addDockWidget(right, self.schema_dock)
         self.tabifyDockWidget(self.schema_dock, self.sql_log_dock)
         self.tabifyDockWidget(self.sql_log_dock, self.history_dock)
+        self.tabifyDockWidget(self.history_dock, self.plot_dock)
         self.schema_dock.raise_()
 
         self._create_actions()
@@ -124,6 +127,8 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         self.sql_tab.running_changed.connect(self._set_busy)
         self.sql_tab.favorite_requested.connect(self.save_favorite)
         self.history_dock.sql_requested.connect(self.open_sql_text)
+        self.browse_tab.model.modelReset.connect(lambda: self.plot_dock.source_changed("browse"))
+        self.sql_tab.executed.connect(lambda _r: self.plot_dock.source_changed("sql"))
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self.er_tab.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
 
@@ -176,8 +181,11 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         self._update_state()
 
     def _on_tab_changed(self, _index: int) -> None:
-        if self.tabs.currentWidget() is self.er_tab:
+        current = self.tabs.currentWidget()
+        if current is self.er_tab:
             self.er_tab.ensure_built()
+        if self.plot_dock.isVisible() and current in (self.browse_tab, self.sql_tab):
+            self.plot_dock.set_source("browse" if current is self.browse_tab else "sql")
 
     def _on_sql_executed(self, result) -> None:
         if result.had_write and not result.had_ddl:
