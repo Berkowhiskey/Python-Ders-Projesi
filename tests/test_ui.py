@@ -1,0 +1,305 @@
+"""Offscreen GUI tests: drive the main window like a user (dialogs auto-answered)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
+                      tempfile.mkdtemp(prefix="pydb_test_settings_"))
+    app = QApplication.instance() or QApplication([])
+    yield app
+
+
+@pytest.fixture
+def window(qapp, tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "sample_data"))
+    from create_sample_db import create_sample_db
+
+    from app.ui.main_window import MainWindow
+
+    answers = {"question": QMessageBox.StandardButton.Yes}
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers["question"])
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    errors: list[str] = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *a, **k: errors.append(str(a[2])))
+    win = MainWindow()
+    win.errors = errors
+    win.answers = answers
+    path = create_sample_db(tmp_path / "demo.db")
+    assert win.open_database(path)
+    qapp.processEvents()
+    yield win
+    win.db.rollback() if win.db.is_open else None
+    win.close()
+
+
+def test_open_shows_schema_everywhere(window):
+    tree = window.structure_tab.tree
+    assert tree.topLevelItem(0).text(0).startswith("Tablolar (7)")
+    assert window.browse_tab.table_combo.count() == 8  # 7 tables + 1 view
+    assert window.schema_dock.tree.topLevelItemCount() == 4
+    assert "demo.db" in window.windowTitle() and "*" not in window.windowTitle()
+
+
+def test_browse_edit_and_dirty_title(window, qapp):
+    window.browse_table("musteriler")
+    model = window.browse_tab.model
+    assert model.total_rows == 200 and model.rowCount() == 200
+    index = model.index(0, 1)
+    assert model.setData(index, "Zeynep Su")
+    assert model.value(0, 1) == "Zeynep Su"
+    qapp.processEvents()
+    assert window.windowTitle().endswith("*")
+    assert window.write_action.isEnabled()
+    window.revert_changes()
+    qapp.processEvents()
+    assert not window.windowTitle().endswith("*")
+    assert model.value(0, 1) != "Zeynep Su"
+
+
+def test_numeric_edit_keeps_type(window):
+    window.browse_table("urunler")
+    model = window.browse_tab.model
+    col = model.columns.index("stok")
+    assert model.setData(model.index(0, col), "42")
+    assert model.value(0, col) == 42
+
+
+def test_lazy_loading_chunks(window):
+    window.browse_table("siparis_detaylari")
+    model = window.browse_tab.model
+    assert model.total_rows == 1177 and model.rowCount() == 1000
+    assert model.canFetchMore()
+    model.fetchMore()
+    assert model.rowCount() == 1177 and not model.canFetchMore()
+
+
+def test_filters_and_sort(window):
+    window.browse_table("urunler")
+    model = window.browse_tab.model
+    model.set_filters({"fiyat": ">1000"})
+    assert 0 < model.total_rows < 45
+    assert all(model.value(r, model.columns.index("fiyat")) > 1000
+               for r in range(model.rowCount()))
+    model.sort(model.columns.index("fiyat"), Qt.SortOrder.DescendingOrder)
+    prices = [model.value(r, model.columns.index("fiyat")) for r in range(model.rowCount())]
+    assert prices == sorted(prices, reverse=True)
+    window.browse_tab.header.clear_filters()
+    assert model.total_rows == 45
+
+
+def test_insert_and_delete_rows(window):
+    window.browse_table("kategoriler")
+    tab = window.browse_tab
+    tab._on_insert_clicked()
+    assert tab.model.total_rows == 7
+    assert window.errors == []
+    tab.view.setCurrentIndex(tab.model.index(6, 0))
+    tab.view.selectRow(6)
+    tab._on_delete_clicked()
+    assert tab.model.total_rows == 6
+
+
+def test_view_is_read_only(window):
+    window.browse_table("musteri_siparis_ozeti")
+    model = window.browse_tab.model
+    assert not model.editable
+    assert not (model.flags(model.index(0, 0)) & Qt.ItemFlag.ItemIsEditable)
+    assert not window.browse_tab.insert_button.isEnabled()
+
+
+def test_edit_cell_dock_roundtrip(window, qapp):
+    window.browse_table("urunler")
+    tab = window.browse_tab
+    gorsel = tab.model.columns.index("gorsel")
+    row = next(r for r in range(tab.model.rowCount()) if tab.model.value(r, gorsel))
+    tab.select_cell(row, gorsel)
+    qapp.processEvents()
+    dock = window.edit_cell_dock
+    assert dock.mode_combo.currentIndex() == 2  # image mode for PNG BLOB
+    tab.select_cell(0, 1)
+    qapp.processEvents()
+    dock.text_edit.setPlainText("Yeni ürün adı ğüşıöç")
+    dock._on_apply_clicked()
+    assert tab.model.value(0, 1) == "Yeni ürün adı ğüşıöç"
+    dock._on_null_clicked()
+    assert tab.model.value(0, 1) is None or window.errors  # NOT NULL column -> error shown
+    dock.mode_combo.setCurrentIndex(1)
+    dock.hex_edit.setPlainText("41 42")
+    tab.select_cell(0, tab.model.columns.index("stok"))
+    qapp.processEvents()
+    dock.mode_combo.setCurrentIndex(1)
+    dock.hex_edit.setPlainText("00 FF")
+    dock._on_apply_clicked()
+    assert tab.model.value(0, tab.model.columns.index("stok")) == b"\x00\xff"
+
+
+def test_sql_tab_execution_and_error_line(window):
+    sql_tab = window.sql_tab
+    result = sql_tab.run_sql("SELECT ad, fiyat FROM urunler ORDER BY fiyat DESC LIMIT 3;")
+    page = sql_tab.current_page()
+    assert result.error is None and page.result_model.rowCount() == 3
+    assert "3" in page.messages.toPlainText()
+    page.editor.setPlainText("SELECT 1;\n\nSELECT * FROM yok;")
+    sql_tab.run_all()
+    assert "yok" in page.messages.toPlainText()
+    assert page.editor._error_line == 3
+
+
+def test_sql_ddl_refreshes_schema(window, qapp):
+    window.sql_tab.run_sql('CREATE TABLE "yeni tablo" (a INTEGER);')
+    qapp.processEvents()
+    assert window.browse_tab.table_combo.findText("yeni tablo") >= 0
+    assert window.windowTitle().endswith("*")
+    window.db.rollback()
+    qapp.processEvents()
+    assert window.browse_tab.table_combo.findText("yeni tablo") < 0
+
+
+def test_create_and_modify_table_via_actions(window, qapp, monkeypatch):
+    from app.core import schema
+    from app.core.table_ops import ColumnDef
+    from app.ui.dialogs import create_table as ct
+
+    def fake_exec(dialog):
+        if dialog.modify_mode:
+            dialog._def.columns.append(ColumnDef("not", "TEXT"))
+            dialog._def.columns[1].type = "VARCHAR(100)"  # forces rebuild
+        else:
+            dialog.name_edit.setText("öğrenciler")
+            dialog._on_add_clicked()
+        dialog._on_changed()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(ct.CreateTableDialog, "exec", fake_exec)
+    window.create_table()
+    qapp.processEvents()
+    assert schema.get_column_names(window.db, "öğrenciler") == ["id", "alan2"]
+    window.modify_table("kategoriler")
+    qapp.processEvents()
+    assert window.errors == []
+    assert schema.get_column_names(window.db, "kategoriler")[-1] == "not"
+    assert window.db.fetchone("SELECT COUNT(*) FROM kategoriler") == (6,)
+
+
+def test_delete_and_create_index_actions(window, qapp, monkeypatch):
+    from app.core import schema
+    from app.ui.dialogs import create_index as ci
+
+    def fake_exec(dialog):
+        dialog.columns.item(1, 0).setCheckState(Qt.CheckState.Checked)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(ci.CreateIndexDialog, "exec", fake_exec)
+    window.create_index("musteriler")
+    assert "idx_musteriler" in schema.list_indexes(window.db)
+    window.delete_object("trigger", "trg_siparis_detay_stok")
+    window.delete_object("view", "musteri_siparis_ozeti")
+    qapp.processEvents()
+    assert schema.list_triggers(window.db) == []
+    assert window.browse_tab.table_combo.findText("musteri_siparis_ozeti") < 0
+
+
+def test_csv_and_sql_export_import_actions(window, qapp, tmp_path, monkeypatch):
+    from app.core import schema
+    from app.ui import main_actions
+
+    csv_path = tmp_path / "musteriler.csv"
+    sql_path = tmp_path / "dump.sql"
+    monkeypatch.setattr(main_actions.ExportCsvDialog, "exec",
+                        lambda d: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(main_actions.ExportSqlDialog, "exec",
+                        lambda d: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(main_actions.ImportCsvDialog, "exec",
+                        lambda d: QDialog.DialogCode.Accepted)
+    window.browse_table("musteriler")
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(csv_path), ""))
+    window.export_csv()
+    assert csv_path.read_text(encoding="utf-8").count("\n") == 201
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(sql_path), ""))
+    window.export_sql()
+    assert "CREATE TABLE" in sql_path.read_text(encoding="utf-8")
+    window.import_csv(str(csv_path))
+    qapp.processEvents()
+    assert window.errors == []
+    assert window.db.fetchone("SELECT COUNT(*) FROM musteriler_2")[0] == 200  # no name clash
+    window.db.rollback()
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(sql_path), ""))
+    window.close_database()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda *a, **k: (str(tmp_path / "from_dump.db"), ""))
+    window.import_sql()
+    qapp.processEvents()
+    assert window.errors == []
+    assert "musteriler" in schema.list_tables(window.db)
+    assert window.db.in_transaction
+
+
+def test_tools_and_pragmas(window, qapp, monkeypatch):
+    from app.ui.dialogs import results
+
+    shown = []
+    monkeypatch.setattr(results.ResultsDialog, "exec", lambda d: shown.append(d.windowTitle()))
+    window.integrity_check()
+    window.foreign_key_check()
+    window.browse_table("kategoriler")
+    window.browse_tab.model.setData(window.browse_tab.model.index(0, 1), "X")
+    window.compact_database()  # asks to write first (auto-answered Yes)
+    assert len(shown) == 3 and not window.db.in_transaction
+    tab = window.pragmas_tab
+    tab._editors["foreign_keys"].setChecked(True)
+    tab._editors["user_version"].setValue(5)
+    tab._on_save_clicked()
+    assert tab._loaded["foreign_keys"] is True and tab._loaded["user_version"] == 5
+
+
+def test_recent_files_and_close_prompt(window, qapp):
+    assert window.recent_files()[0].endswith("demo.db")
+    window.browse_table("kategoriler")
+    window.browse_tab.model.setData(window.browse_tab.model.index(0, 1), "Y")
+    window.answers["question"] = QMessageBox.StandardButton.Cancel
+    assert not window.close_database()
+    assert window.db.is_open
+    window.answers["question"] = QMessageBox.StandardButton.Discard
+    assert window.close_database()
+    assert not window.db.is_open and window.windowTitle() == "PyDB Browser"
+
+
+def test_keyboard_shortcuts_execute_sql(window, qapp):
+    from PySide6.QtTest import QTest
+
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    assert QTest.qWaitForWindowActive(window, 2000)
+    window.tabs.setCurrentIndex(3)
+    page = window.sql_tab.current_page()
+    page.editor.setPlainText("SELECT 1;\nSELECT 2, 3;")
+    page.editor.setFocus()
+    qapp.processEvents()
+    QTest.keyClick(page.editor, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    assert page.result_model.columnCount() == 2  # Ctrl+Return ran everything
+    cursor = page.editor.textCursor()
+    cursor.movePosition(cursor.MoveOperation.Start)
+    page.editor.setTextCursor(cursor)
+    QTest.keyClick(page.editor, Qt.Key.Key_F5, Qt.KeyboardModifier.ShiftModifier)
+    assert page.result_model.columnCount() == 1  # Shift+F5 ran only line 1
+    QTest.keyClick(page.editor, Qt.Key.Key_F5)
+    assert page.result_model.columnCount() == 2  # F5 ran everything

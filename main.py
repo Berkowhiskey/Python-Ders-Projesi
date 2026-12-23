@@ -1,0 +1,164 @@
+"""PyDB Browser entry point.
+
+Usage:
+    python main.py [database.db]
+    python main.py --smoke-test [database.db]   # build the window, exercise tabs, exit 0
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import tempfile
+import traceback
+from pathlib import Path
+
+from PySide6.QtCore import QLibraryInfo, QSettings, QTimer, QTranslator
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from app import APP_NAME, __version__
+
+LOG_DIR = Path.home() / ".pydbbrowser"
+LOG_FILE = LOG_DIR / "pydbbrowser.log"
+log = logging.getLogger("pydbbrowser")
+
+
+def setup_logging() -> None:
+    """Log to a file in the user's home directory (falls back to stderr)."""
+    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stderr)]
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        handlers.append(logging.FileHandler(LOG_FILE, encoding="utf-8"))
+    except OSError:
+        pass
+    logging.basicConfig(level=logging.INFO, handlers=handlers,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+def install_excepthook(smoke_test: bool) -> None:
+    """Show unexpected exceptions in a dialog instead of crashing."""
+
+    def hook(exc_type, exc, tb) -> None:
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        log.error("Unhandled exception:\n%s", text)
+        if smoke_test:
+            QApplication.instance().exit(1)
+            return
+        from app.ui.i18n import t
+
+        box = QMessageBox(QMessageBox.Icon.Critical, t("app.error"),
+                          t("msg.unexpected", log=LOG_FILE))
+        box.setDetailedText(text)
+        box.exec()
+
+    sys.excepthook = hook
+
+
+def run_smoke_test(window, app: QApplication, db_path: str | None) -> None:
+    """Exercise the main window (all tabs, docks and dialogs) and quit after ~1 s."""
+    from app.core import schema, table_ops
+    from app.ui.dialogs.create_index import CreateIndexDialog
+    from app.ui.dialogs.create_table import CreateTableDialog
+    from app.ui.dialogs.export import ExportCsvDialog, ExportSqlDialog
+    from app.ui.dialogs.import_csv import ImportCsvDialog
+
+    tmp = Path(tempfile.mkdtemp(prefix="pydb_smoke_"))
+    if db_path is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "sample_data"))
+        from create_sample_db import create_sample_db
+
+        db_path = str(create_sample_db(tmp / "demo.db"))
+
+    def steps() -> None:
+        try:
+            assert window.open_database(db_path), "could not open database"
+            db = window.db
+            for index in range(window.tabs.count()):
+                window.tabs.setCurrentIndex(index)
+                app.processEvents()
+            tables = schema.list_tables(db)
+            for name in tables + schema.list_views(db):
+                window.browse_table(name)
+                app.processEvents()
+            if tables:
+                window.browse_table(tables[0])
+                window.browse_tab.select_cell(0, 0)
+                window.browse_tab.header.set_filter_text(0, ">0")
+                window.browse_tab.model.set_filters({window.browse_tab.model.columns[0]: ">0"})
+                window.browse_tab.model.sort(0)
+                dialogs = [
+                    CreateTableDialog(parent=window),
+                    CreateTableDialog(table_ops.load_table_def(db, tables[0]), parent=window),
+                    CreateIndexDialog({t: schema.get_column_names(db, t) for t in tables},
+                                      tables[0], window),
+                    ExportCsvDialog(tables, tables[0], window),
+                    ExportSqlDialog(tables, window),
+                ]
+                csv_path = tmp / "smoke.csv"
+                csv_path.write_text("ad;sayı\nÇağla;1\n", encoding="utf-8")
+                dialogs.append(ImportCsvDialog(str(csv_path), tables, window))
+                for dialog in dialogs:
+                    dialog.show()
+                    app.processEvents()
+                    dialog.close()
+            window.tabs.setCurrentIndex(3)
+            result = window.sql_tab.run_sql(
+                "SELECT 1 AS bir, 'İ;ş' AS metin; CREATE TABLE smoke_t (a); "
+                "INSERT INTO smoke_t VALUES (1);"
+            )
+            assert result is not None and result.error is None, "SQL execution failed"
+            app.processEvents()
+            assert db.in_transaction, "write did not start a transaction"
+            window.pragmas_tab.refresh()
+            db.rollback()
+            app.processEvents()
+            log.info("Smoke test passed")
+        except Exception:  # noqa: BLE001 - report any failure through the exit code
+            log.error("Smoke test failed:\n%s", traceback.format_exc())
+            app.exit(1)
+            return
+        QTimer.singleShot(1000, lambda: (window.close(), app.exit(0)))
+
+    QTimer.singleShot(0, steps)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Start the application; returns the process exit code."""
+    parser = argparse.ArgumentParser(prog="pydbbrowser", description=APP_NAME)
+    parser.add_argument("database", nargs="?", help="SQLite database file to open")
+    parser.add_argument("--smoke-test", action="store_true",
+                        help="build the main window, exercise it and exit")
+    args = parser.parse_args(argv)
+
+    setup_logging()
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(__version__)
+    app.setOrganizationName("PyDBBrowser")
+    app.setStyle("Fusion")
+    install_excepthook(args.smoke_test)
+    if args.smoke_test:  # keep the user's real settings (recent files, layout) untouched
+        QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+        QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
+                          tempfile.mkdtemp(prefix="pydb_settings_"))
+
+    from app.ui.main_window import MainWindow, settings
+
+    language = str(settings().value("language", "tr"))
+    translator = QTranslator(app)  # standard Qt buttons (Cancel, Save...) in the UI language
+    if translator.load(f"qtbase_{language}",
+                       QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(translator)
+
+    window = MainWindow()
+    window.show()
+    if args.smoke_test:
+        run_smoke_test(window, app, args.database)
+    elif args.database:
+        QTimer.singleShot(0, lambda: window.open_database(args.database))
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
