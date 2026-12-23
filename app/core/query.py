@@ -106,3 +106,69 @@ def execute_script(
             break
     script.elapsed_ms = (time.perf_counter() - start) * 1000
     return script
+
+
+# ---------------------------------------------------------------------- query plan
+PLAN_SCAN, PLAN_INDEX, PLAN_TEMP, PLAN_OTHER = "scan", "index", "temp", "other"
+
+
+@dataclass
+class PlanNode:
+    """One row of EXPLAIN QUERY PLAN, with its children."""
+
+    id: int
+    parent: int
+    detail: str
+    children: list[PlanNode] = field(default_factory=list)
+
+    @property
+    def kind(self) -> str:
+        """Rough category: full scan, index use, temporary b-tree or other."""
+        return plan_kind(self.detail)
+
+
+def plan_kind(detail: str) -> str:
+    """Classify a plan line (``SCAN t`` is a full table scan, ``SEARCH … USING INDEX`` …)."""
+    upper = detail.upper()
+    if "USE TEMP B-TREE" in upper:
+        return PLAN_TEMP
+    if upper.startswith("SEARCH") or "USING INDEX" in upper or "USING COVERING INDEX" in upper \
+            or "USING INTEGER PRIMARY KEY" in upper or "USING PRIMARY KEY" in upper:
+        return PLAN_INDEX
+    if upper.startswith("SCAN") and "CONSTANT ROW" not in upper:
+        return PLAN_SCAN
+    return PLAN_OTHER
+
+
+def statement_at(sql: str, position: int) -> SqlStatement | None:
+    """The statement containing ``position`` (or the nearest one before it)."""
+    statements = split_sql_statements(sql)
+    if not statements:
+        return None
+    for stmt in statements:
+        if stmt.start <= position <= stmt.end:
+            return stmt
+    before = [s for s in statements if s.end <= position]
+    return before[-1] if before else statements[0]
+
+
+def explain_query_plan(db: DatabaseManager, sql: str,
+                       source: str = SOURCE_USER) -> list[PlanNode]:
+    """Run ``EXPLAIN QUERY PLAN`` for one statement and return the plan as a tree."""
+    statements = split_sql_statements(sql)
+    if not statements:
+        return []
+    rows = db.fetchall("EXPLAIN QUERY PLAN " + statements[0].sql, source=source)
+    return build_plan_tree([(int(r[0]), int(r[1]), str(r[-1])) for r in rows])
+
+
+def build_plan_tree(rows: list[tuple[int, int, str]]) -> list[PlanNode]:
+    """Turn ``(id, parent, detail)`` rows into root nodes with nested children."""
+    nodes: dict[int, PlanNode] = {}
+    roots: list[PlanNode] = []
+    for node_id, parent, detail in rows:
+        node = PlanNode(node_id, parent, detail)
+        nodes[node_id] = node
+        holder = nodes.get(parent)
+        (holder.children if holder is not None and parent != node_id else roots).append(node)
+    return roots

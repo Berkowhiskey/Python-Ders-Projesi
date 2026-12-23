@@ -561,3 +561,26 @@ def test_editor_find_replace_comment_format(window, qapp):
     assert editor.toPlainText() == "SELECT a,\n    b\nFROM t\nWHERE x = 1\n    AND y = 2"
     editor.undo()
     assert editor.toPlainText() == "select a, b from t where x = 1 and y = 2"
+
+
+def test_query_plan_view(window, qapp):
+    from app.core.query import ScriptResult
+
+    tab = window.sql_tab
+    page = tab.current_page()
+    page.editor.setPlainText("SELECT 1;\nSELECT * FROM siparisler WHERE musteri_id = 5;")
+    cursor = page.editor.textCursor()
+    cursor.movePosition(cursor.MoveOperation.End)
+    page.editor.setTextCursor(cursor)
+    tab.explain_current()  # Ctrl+E
+    tree = page.plan_tree
+    assert page.result_tabs.currentWidget() is tree and tree.topLevelItemCount() >= 1
+    top = tree.topLevelItem(0)
+    assert "idx_siparisler_musteri" in top.text(0) and "✓" in top.text(1)
+    assert not window.db.in_transaction
+    page.editor.setPlainText("SELECT * FROM yok_boyle")
+    tab.explain_current()
+    assert "yok_boyle" in page.messages.toPlainText() and page.editor._error_line == 1
+    tab.run_sql("SELECT 2")
+    assert page.result_tabs.currentWidget() is page.result_view
+    page.show_result(ScriptResult())  # an empty result never crashes

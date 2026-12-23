@@ -86,7 +86,9 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - Kutular **sürüklenebilir**, konumlar veritabanı başına hatırlanır; seçili tablonun ilişkileri vurgulanır; ok üzerinde ON DELETE/UPDATE ipucu
   - `Ctrl+tekerlek` yakınlaştırma, Sığdır / %100 / Otomatik yerleştir; görünümleri gösterme seçeneği; çift tık → Veriyi Gözat
   - **Görüntü olarak kaydet**: PNG (2x çözünürlük) veya SVG
-- [ ] **F23** EXPLAIN QUERY PLAN görünümü
+- [x] **F23** EXPLAIN QUERY PLAN görünümü
+  - *SQL Çalıştır* → **Sorgu planı** butonu veya `Ctrl+E`: imleçteki (ya da seçili) ifadenin planı alt bölümdeki **Sorgu Planı** sekmesinde **ağaç** olarak
+  - Her adıma not: ⚠ *Tam tablo taraması*, ✓ *İndeks kullanılıyor*, *Geçici B-ağacı* (sıralama/gruplama); sorgu çalıştırılmaz, veritabanı değişmez
 - [x] **F24** Arka planda sorgu + İptal
   - *SQL Çalıştır*'da `F5` / `Ctrl+Return` / `Shift+F5` sorguları **QThread** içinde çalıştırır; arayüz donmaz, geçen süre ve tamamlanan ifade sayısı canlı gösterilir
   - **■ Durdur** butonu veya `Esc` → `connection.interrupt()`; iptal mesajı gösterilir, önceki bekleyen değişiklikler korunur

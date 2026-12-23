@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer, Signal
@@ -27,7 +28,7 @@ from app.core.query import ScriptResult
 from app.core.utils import needs_no_transaction, split_sql_statements
 from app.ui.i18n import t
 from app.ui.query_worker import QueryWorker
-from app.ui.tabs.sql_page import SqlPage
+from app.ui.tabs.sql_page import SqlPage, short_sql
 
 
 class SqlTab(QWidget):
@@ -57,6 +58,9 @@ class SqlTab(QWidget):
         self.run_button.setToolTip("F5 / Ctrl+Return / Ctrl+R")
         self.run_line_button = QPushButton(t("sql.run_current"))
         self.run_line_button.setToolTip("Shift+F5")
+        self.plan_button = QPushButton(t("plan.button"))
+        self.plan_button.setToolTip(t("plan.tip") + " (Ctrl+E)")
+        self.plan_button.clicked.connect(self.explain_current)
         open_button = QPushButton(t("sql.open"))
         save_button = QPushButton(t("sql.save"))
         save_as_button = QPushButton(t("sql.save_as"))
@@ -90,7 +94,8 @@ class SqlTab(QWidget):
         editor_menu.addAction(t("edit.comment") + "\tCtrl+/", lambda: page().editor.toggle_comment())
         editor_menu.addAction(t("edit.format") + "\tCtrl+Shift+F", lambda: page().editor.format_sql())
         self.editor_button.setMenu(editor_menu)
-        for button in (self.run_button, self.run_line_button, self.stop_button, open_button,
+        for button in (self.run_button, self.run_line_button, self.stop_button,
+                       self.plan_button, open_button,
                        save_button, save_as_button, self.favorite_button):
             bar.addWidget(button)
         bar.addWidget(self.editor_button)
@@ -116,7 +121,8 @@ class SqlTab(QWidget):
         for keys, slot in (("F5", self.run_all), ("Ctrl+Return", self.run_all),
                            ("Ctrl+Enter", self.run_all), ("Ctrl+R", self.run_all),
                            ("Shift+F5", self.run_current), ("Ctrl+T", self.new_page),
-                           ("Ctrl+Shift+T", self._on_open_clicked)):
+                           ("Ctrl+Shift+T", self._on_open_clicked),
+                           ("Ctrl+E", self.explain_current)):
             shortcut = QShortcut(QKeySequence(keys), self, slot)
             shortcut.setContext(context)
         # Escape only while a query runs (otherwise it belongs to the completer popup)
@@ -230,13 +236,10 @@ class SqlTab(QWidget):
             if not name:
                 return False
             path = Path(name)
-        try:
-            path.write_text(page.editor.toPlainText(), encoding="utf-8")
-        except OSError as exc:
-            QMessageBox.critical(self, t("app.error"), str(exc))
+        error = page.save_to(path)
+        if error:
+            QMessageBox.critical(self, t("app.error"), error)
             return False
-        page.path = path
-        page.editor.document().setModified(False)
         self._update_title(page)
         return True
 
@@ -305,9 +308,35 @@ class SqlTab(QWidget):
             result = query.execute_script(self._db, sql, line_offset=line_offset)
         finally:
             QApplication.restoreOverrideCursor()
-        self._show_result(page, result)
+        page.show_result(result)
         self.executed.emit(result)
         return result
+
+    def explain_current(self) -> None:
+        """Show EXPLAIN QUERY PLAN for the selection or the statement at the cursor (Ctrl+E)."""
+        if self._worker is not None:
+            return
+        if not self._db.is_open:
+            QMessageBox.information(self, t("app.name"), t("msg.no_database"))
+            return
+        page = self.current_page()
+        text, line = page.editor.selected_text_with_line()
+        if not text.strip():
+            statement = query.statement_at(page.editor.toPlainText(),
+                                           page.editor.textCursor().position())
+            if statement is None:
+                page.messages.setPlainText(t("sql.nothing_to_run"))
+                return
+            text, line = statement.sql, statement.line
+        page.editor.set_error_line(None)
+        try:
+            roots = query.explain_query_plan(self._db, text)
+        except sqlite3.Error as exc:
+            page.editor.set_error_line(line)
+            page.messages.setPlainText(t("sql.msg_error", error=exc))
+            return
+        page.show_plan(roots)
+        page.messages.setPlainText(t("plan.done", sql=short_sql(text)))
 
     # ------------------------------------------------------------------ background
     def _start_worker(self, page: SqlPage, sql: str, line_offset: int, count: int) -> None:
@@ -322,7 +351,7 @@ class SqlTab(QWidget):
         worker.start()
 
     def _set_running(self, running: bool) -> None:
-        for button in (self.run_button, self.run_line_button):
+        for button in (self.run_button, self.run_line_button, self.plan_button):
             button.setEnabled(not running)
         self.stop_button.setEnabled(running)
         self._stop_shortcut.setEnabled(running)
@@ -351,7 +380,7 @@ class SqlTab(QWidget):
         self._set_running(False)
         self.elapsed_label.setText(t("sql.finished_in", s=f"{result.elapsed_ms / 1000:.2f}"))
         if page is not None and self.tabs.indexOf(page) >= 0:
-            self._show_result(page, result)
+            page.show_result(result)
             if cancelled and result.error is not None:
                 page.editor.set_error_line(None)  # a cancel is not an error in the SQL
                 page.messages.appendPlainText(t("sql.msg_cancelled"))
@@ -364,50 +393,9 @@ class SqlTab(QWidget):
             worker.cancel()
             worker.wait(timeout_ms)
 
-    def _show_result(self, page: SqlPage, script: ScriptResult) -> None:
-        shown = script.last_with_rows
-        if shown is not None:
-            page.result_model.set_result(shown.columns, shown.rows)
-            page.result_view.resizeColumnsToContents()
-            for col in range(page.result_model.columnCount()):
-                if page.result_view.columnWidth(col) > 300:
-                    page.result_view.setColumnWidth(col, 300)
-        elif script.error is None:
-            page.result_model.clear()
-        lines: list[str] = []
-        error = script.error
-        if error is not None:
-            page.editor.set_error_line(error.statement.line)
-            lines.append(t("sql.msg_error", error=error.error))
-            lines.append(t("sql.msg_at_line", line=error.statement.line,
-                           sql=_short(error.statement.sql)))
-            done = len(script.results) - 1
-            if done:
-                lines.append(t("sql.msg_done_before_error", n=done))
-        else:
-            last = script.results[-1]
-            if last.returns_rows:
-                lines.append(t("sql.msg_rows", n=len(last.rows), ms=f"{last.elapsed_ms:.1f}"))
-                if last.truncated:
-                    lines.append(t("sql.msg_truncated", n=len(last.rows)))
-            else:
-                lines.append(t("sql.msg_ok", n=max(last.rows_affected, 0),
-                               ms=f"{last.elapsed_ms:.1f}"))
-            lines.append(t("sql.msg_at_line", line=last.statement.line,
-                           sql=_short(last.statement.sql)))
-            if len(script.results) > 1:
-                lines.append(t("sql.msg_total", n=len(script.results),
-                               ms=f"{script.elapsed_ms:.1f}"))
-        page.messages.setPlainText("\n".join(lines))
-
     def _on_export_clicked(self) -> None:
         model = self.current_page().result_model
         if not model.columns:
             QMessageBox.information(self, t("app.name"), t("sql.no_result"))
             return
         self.export_result_requested.emit(model.columns, model.rows)
-
-
-def _short(sql: str, limit: int = 200) -> str:
-    one_line = " ".join(sql.split())
-    return one_line if len(one_line) <= limit else one_line[:limit] + "…"

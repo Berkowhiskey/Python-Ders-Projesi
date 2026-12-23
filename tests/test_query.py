@@ -45,3 +45,41 @@ def test_empty_result_set_still_has_columns(people_db):
     script = query.execute_script(people_db, "SELECT * FROM people WHERE 0")
     assert script.last_with_rows.columns[0] == "id"
     assert script.last_with_rows.rows == []
+
+
+def test_query_plan(sample_db):
+    from app.core.query import (
+        PLAN_INDEX,
+        PLAN_SCAN,
+        PLAN_TEMP,
+        build_plan_tree,
+        explain_query_plan,
+        plan_kind,
+        statement_at,
+    )
+
+    roots = explain_query_plan(sample_db, "SELECT * FROM urunler WHERE ad LIKE 'a%'; SELECT 1")
+    assert roots and roots[0].kind == PLAN_SCAN and "urunler" in roots[0].detail
+    indexed = explain_query_plan(sample_db, "SELECT * FROM siparisler WHERE musteri_id = 3")
+    assert indexed[0].kind == PLAN_INDEX and "idx_siparisler_musteri" in indexed[0].detail
+    nested = explain_query_plan(
+        sample_db, "SELECT kategori_id, COUNT(*) FROM urunler GROUP BY kategori_id "
+                   "UNION SELECT id, 0 FROM kategoriler ORDER BY 1")
+    flat = []
+
+    def walk(nodes):
+        for n in nodes:
+            flat.append(n)
+            walk(n.children)
+    walk(nested)
+    assert any(n.children for n in nested) and any(n.kind == PLAN_TEMP for n in flat)
+    assert not sample_db.in_transaction  # EXPLAIN never starts a write transaction
+    assert explain_query_plan(sample_db, "  ") == []
+    assert plan_kind("SCAN CONSTANT ROW") == "other"
+    tree = build_plan_tree([(2, 0, "a"), (3, 2, "b"), (5, 0, "c")])
+    assert [n.detail for n in tree] == ["a", "c"] and tree[0].children[0].detail == "b"
+    sql = "SELECT 1;\nSELECT 2;\n"
+    assert statement_at(sql, 0).sql == "SELECT 1;"
+    assert statement_at(sql, 12).sql == "SELECT 2;"
+    assert statement_at(sql, len(sql)).sql == "SELECT 2;"
+    assert statement_at("", 0) is None

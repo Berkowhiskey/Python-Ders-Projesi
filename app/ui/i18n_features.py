@@ -68,6 +68,18 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "find.none": ("Bulunamadı", "No matches"),
     "find.count": ("{i} / {n}", "{i} of {n}"),
     "find.replaced": ("{n} yer değiştirildi", "{n} replaced"),
+    # F23 query plan
+    "sql.result": ("Sonuç", "Result"),
+    "plan.title": ("Sorgu Planı", "Query Plan"),
+    "plan.button": ("Sorgu planı", "Query plan"),
+    "plan.tip": ("İmleçteki (veya seçili) ifadenin EXPLAIN QUERY PLAN çıktısını gösterir",
+                 "Show EXPLAIN QUERY PLAN for the statement at the cursor (or the selection)"),
+    "plan.detail": ("Adım", "Step"),
+    "plan.note": ("Not", "Note"),
+    "plan.scan": ("⚠ Tam tablo taraması", "⚠ Full table scan"),
+    "plan.index": ("✓ İndeks kullanılıyor", "✓ Uses an index"),
+    "plan.temp": ("Geçici B-ağacı (sıralama/gruplama)", "Temporary B-tree (sort/group)"),
+    "plan.done": ("Sorgu planı: {sql}", "Query plan: {sql}"),
     # F22 ER diagram
     "tab.er": ("ER Diyagramı", "ER Diagram"),
     "act.er_diagram": ("ER Diyagramı", "ER Diagram"),
