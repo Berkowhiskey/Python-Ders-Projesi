@@ -35,7 +35,7 @@ def parse_filter(column: str, expression: str) -> tuple[str, list[Any]] | None:
       ``10~20``                -> BETWEEN 10 AND 20
       ``NULL`` / ``NOT NULL``  -> IS NULL / IS NOT NULL
       ``=''`` / ``''``         -> empty string
-      ``abc``                  -> LIKE '%abc%' (``%``/``_`` in the text are used as given)
+      ``abc``                  -> LIKE '%abc%' (``%`` is a wildcard, ``_`` is a normal letter)
     Returns None for an empty expression.
     """
     expr = expression.strip()
@@ -60,8 +60,15 @@ def parse_filter(column: str, expression: str) -> tuple[str, list[Any]] | None:
         low, high = (part.strip() for part in expr.split("~", 1))
         if low and high:
             return f"{col} BETWEEN ? AND ?", [_coerce(low), _coerce(high)]
-    pattern = expr if ("%" in expr or "_" in expr) else f"%{expr}%"
-    return f"{col} LIKE ?", [pattern]
+    return _contains(col, expr)
+
+
+def _contains(col: str, text: str) -> tuple[str, list[Any]]:
+    """LIKE condition for plain filter text; only ``%`` acts as a wildcard."""
+    pattern = text if "%" in text else f"%{text}%"
+    escaped = pattern.replace("\\", "\\\\").replace("_", "\\_")
+    escape = " ESCAPE '\\'" if escaped != pattern else ""
+    return f"{col} LIKE ?{escape}", [escaped]
 
 
 @dataclass

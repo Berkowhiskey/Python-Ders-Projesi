@@ -27,6 +27,21 @@ def test_parse_filter(expr, sql, params):
     assert parse_filter("c", expr) == (sql, params)
 
 
+def test_filter_underscore_is_not_a_wildcard(db):
+    db.execute("CREATE TABLE t (a TEXT)")
+    db.executemany("INSERT INTO t VALUES (?)", [("ali_veli@x.com",), ("aliXveli",), ("c:\\d_e",)])
+    q = browse.make_browse_query(db, "t")
+
+    def matches(expr):
+        q.filters = {"a": expr}
+        return [r[1] for r in browse.fetch_page(db, q, 0, 10)[1]]
+
+    assert matches("ali_veli") == ["ali_veli@x.com"]
+    assert matches("ali_%") == ["ali_veli@x.com"]
+    assert matches("ali%veli") == ["aliXveli"]
+    assert matches(":\\d_") == ["c:\\d_e"]
+
+
 def test_parse_filter_empty():
     assert parse_filter("c", "   ") is None
     assert parse_filter("c", ">") is None
