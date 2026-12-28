@@ -222,7 +222,8 @@ class BrowseTab(QWidget):
         index = index if index is not None else self.view.currentIndex()
         if index.isValid() and index.row() < self.model.rowCount():
             self.current_cell_changed.emit(
-                self.model.value(index.row(), index.column()), self.model.editable
+                self.model.value(index.row(), index.column()),
+                self.model.is_editable(index.column())
             )
         else:
             self.cell_cleared.emit()

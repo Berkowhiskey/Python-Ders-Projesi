@@ -160,7 +160,7 @@ def import_csv(
         cols = ", ".join(f"{quote_identifier(n)} {t}" for n, t in zip(names, types, strict=True))
         target_cols = names
     else:
-        target_cols = schema.get_column_names(db, table)
+        target_cols = schema.get_writable_columns(db, table)
         if not target_cols:
             raise ValueError(f"Table not found: {table}")
         target_cols = target_cols[: len(names)]
@@ -273,10 +273,10 @@ def export_sql_dump(
             if include_schema and obj.sql:
                 out.write(f"{obj.sql};\n")
             if include_data:
-                columns = schema.get_column_names(db, obj.name)
+                columns = schema.get_writable_columns(db, obj.name)
                 col_list = ", ".join(quote_identifier(c) for c in columns)
                 head = f"INSERT INTO {quote_identifier(obj.name)} ({col_list}) VALUES ("
-                for row in db.iter_rows(f"SELECT * FROM {quote_identifier(obj.name)}"):
+                for row in db.iter_rows(f"SELECT {col_list} FROM {quote_identifier(obj.name)}"):
                     out.write(head + ",".join(sql_literal(v) for v in row) + ");\n")
                     inserts += 1
         if include_schema and include_other_objects:

@@ -35,6 +35,7 @@ class ColumnDef:
     fk_table: str | None = None
     fk_column: str | None = None
     fk_actions: str | None = None  # e.g. "ON DELETE CASCADE"
+    generated: str | None = None  # raw "GENERATED ALWAYS AS (...) STORED" clause
     original_name: str | None = None  # name in the existing table (Modify Table)
 
     def definition_key(self) -> tuple:
@@ -42,7 +43,7 @@ class ColumnDef:
         return (self.type.strip().upper(), self.not_null, self.primary_key, self.autoincrement,
                 self.unique, (self.default or None), (self.check or None),
                 (self.collate or None), self.fk_table or None, self.fk_column or None,
-                self.fk_actions or None)
+                self.fk_actions or None, self.generated or None)
 
 
 @dataclass
@@ -194,7 +195,16 @@ def _parse_column(tokens: list[str]) -> ColumnDef:
                 rest.append(tokens[i])
                 i += 1
             col.fk_actions = " ".join(rest) or None
-        else:  # ON CONFLICT clauses, GENERATED ..., unknown: skip
+        elif word in ("GENERATED", "AS"):
+            end = i
+            while end < len(tokens) and not tokens[end].startswith("("):
+                end += 1
+            end += 1
+            if end < len(tokens) and tokens[end].upper() in ("STORED", "VIRTUAL"):
+                end += 1
+            col.generated = " ".join(tokens[i:end])
+            i = end
+        else:  # ON CONFLICT clauses, unknown: skip
             i += 1
     return col
 

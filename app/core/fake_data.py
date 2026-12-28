@@ -124,7 +124,7 @@ def plan_table(db: DatabaseManager, table: str, max_choices: int = 2000) -> Tabl
                    if i.unique and len(i.columns) == 1}
     foreign = {fk.from_column: fk for fk in schema.get_foreign_keys(db, table)}
     for col in columns:
-        if rowid_alias and col.pk:
+        if col.generated or (rowid_alias and col.pk):
             continue
         nullable = not col.notnull and not col.pk
         column = ColumnPlan(col.name, guess_kind(col.name, col.type), nullable,

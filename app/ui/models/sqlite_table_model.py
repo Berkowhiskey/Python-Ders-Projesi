@@ -53,6 +53,7 @@ class SqliteTableModel(QAbstractTableModel):
         self.null_text = null_text
         self._query: BrowseQuery | None = None
         self._columns: list[str] = []
+        self._generated: set[int] = set()  # generated columns are read-only
         self._rows: list[list[Any]] = []
         self._total = 0
         self._offset = 0  # 1 if the first fetched column is the rowid
@@ -88,7 +89,9 @@ class SqliteTableModel(QAbstractTableModel):
             self.editable = False
         else:
             self._query = browse.make_browse_query(self._db, table)
-            self._columns = schema.get_column_names(self._db, table)
+            columns = schema.get_columns(self._db, table)
+            self._columns = [c.name for c in columns]
+            self._generated = {i for i, c in enumerate(columns) if c.generated}
             self._offset = 1 if self._query.with_rowid else 0
             self.editable = schema.object_type(self._db, table) == "table" and bool(
                 self._query.with_rowid or self._query.key_columns)
@@ -202,7 +205,7 @@ class SqliteTableModel(QAbstractTableModel):
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlag:
         base = super().flags(index)
-        if index.isValid() and self.editable and not is_blob(
+        if index.isValid() and self.is_editable(index.column()) and not is_blob(
             self.value(index.row(), index.column())
         ):
             base |= Qt.ItemFlag.ItemIsEditable
@@ -228,6 +231,10 @@ class SqliteTableModel(QAbstractTableModel):
         return self.set_cell_value(index.row(), index.column(), value)
 
     # ------------------------------------------------------------------ editing
+    def is_editable(self, column: int) -> bool:
+        """True if values of this column can be changed."""
+        return self.editable and column not in self._generated
+
     def row_key(self, row: int) -> dict[str, Any]:
         """Identity of a loaded row: rowid or primary key values."""
         assert self._query is not None
@@ -238,7 +245,7 @@ class SqliteTableModel(QAbstractTableModel):
 
     def set_cell_value(self, row: int, column: int, value: Any) -> bool:
         """Write a value (any type, including None and bytes) to the database."""
-        if not self.editable or self._query is None:
+        if not self.is_editable(column) or self._query is None:
             return False
         try:
             key = self.row_key(row)

@@ -221,7 +221,7 @@ def insert_row(db: DatabaseManager, table: str) -> int | None:
     columns = schema.get_columns(db, table)
     required = [
         c for c in columns
-        if c.notnull and c.default is None
+        if c.notnull and c.default is None and not c.generated
         and not (c.pk and c.type.upper() == "INTEGER" and len([x for x in columns if x.pk]) == 1)
     ]
     table_q = quote_identifier(table)

@@ -61,6 +61,8 @@ def build_column_sql(col: ColumnDef, inline_pk: bool = False) -> str:
         parts.append(f"CHECK ({col.check.strip()})")
     if col.collate and col.collate.strip():
         parts.append(f"COLLATE {col.collate.strip()}")
+    if col.generated:
+        parts.append(col.generated)
     if col.fk_table:
         ref = f"REFERENCES {quote_identifier(col.fk_table)}"
         if col.fk_column:
@@ -242,7 +244,7 @@ def plan_simple_alter(old: TableDef, new: TableDef) -> list[str] | None:
     for i in added_idx:
         col = new.columns[i]
         default = (col.default or "").strip()
-        if col.primary_key or col.unique or (col.not_null and not default):
+        if col.generated or col.primary_key or col.unique or (col.not_null and not default):
             return None
         if default.startswith("(") or default.upper() in {
             "CURRENT_TIME", "CURRENT_DATE", "CURRENT_TIMESTAMP"
@@ -315,8 +317,9 @@ def _rebuild_table(db: DatabaseManager, old: TableDef, new: TableDef) -> list[st
     try:
         tmp_def = replace(new, name=tmp_name)
         db.execute(build_create_table_sql(tmp_def))
-        if kept:
-            cols = ", ".join(quote_identifier(c.name) for c in kept)
+        copied = [c for c in kept if not c.generated]
+        if copied:
+            cols = ", ".join(quote_identifier(c.name) for c in copied)
             db.execute(
                 f"INSERT INTO {quote_identifier(tmp_name)} ({cols}) "
                 f"SELECT {cols} FROM {quote_identifier(old.name)}"

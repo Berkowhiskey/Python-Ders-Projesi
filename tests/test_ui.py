@@ -916,3 +916,16 @@ def test_grid_edits_one_row_of_a_table_with_a_rowid_column(window):
     window.db.execute("CREATE TABLE hidden (rowid, _rowid_, oid)")
     window.browse_table("hidden")
     assert not window.browse_tab.model.editable
+
+
+def test_generated_columns_are_shown_in_place_and_read_only(window):
+    window.db.execute("CREATE TABLE g (a INT, b INT GENERATED ALWAYS AS (a * 2), c TEXT)")
+    window.db.execute("INSERT INTO g (a, c) VALUES (1, 'x')")
+    window.browse_table("g")
+    model = window.browse_tab.model
+    assert model.columns == ["a", "b", "c"]
+    assert [model.value(0, i) for i in range(3)] == [1, 2, "x"]
+    assert not model.flags(model.index(0, 1)) & Qt.ItemFlag.ItemIsEditable
+    assert not model.set_cell_value(0, 1, 5)
+    assert model.setData(model.index(0, 0), "4")
+    assert model.value(0, 1) == 8 and window.errors == []

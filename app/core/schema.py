@@ -23,7 +23,7 @@ class SchemaObject:
 
 @dataclass(frozen=True)
 class ColumnInfo:
-    """A column as reported by PRAGMA table_info."""
+    """A column as reported by PRAGMA table_xinfo."""
 
     cid: int
     name: str
@@ -31,6 +31,7 @@ class ColumnInfo:
     notnull: bool
     default: str | None  # raw SQL default expression
     pk: int  # 1-based position in the primary key, 0 if not part of it
+    generated: bool = False  # GENERATED ALWAYS AS (...): readable, never written
 
 
 @dataclass(frozen=True)
@@ -107,17 +108,24 @@ def get_create_sql(db: DatabaseManager, name: str) -> str | None:
 
 
 def get_columns(db: DatabaseManager, table: str) -> list[ColumnInfo]:
-    """Columns of a table or view."""
-    rows = db.fetchall(
-        "SELECT cid, name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(?)",
+    """Columns of a table or view, exactly those that ``SELECT *`` returns."""
+    rows = db.fetchall(  # hidden: 1 = virtual table internals, 2 and 3 = generated columns
+        "SELECT cid, name, type, \"notnull\", dflt_value, pk, hidden "
+        "FROM pragma_table_xinfo(?) WHERE hidden <> 1",
         (table,),
     )
-    return [ColumnInfo(r[0], r[1], r[2] or "", bool(r[3]), r[4], r[5]) for r in rows]
+    return [ColumnInfo(r[0], r[1], r[2] or "", bool(r[3]), r[4], r[5], r[6] in (2, 3))
+            for r in rows]
 
 
 def get_column_names(db: DatabaseManager, table: str) -> list[str]:
     """Column names of a table or view."""
     return [c.name for c in get_columns(db, table)]
+
+
+def get_writable_columns(db: DatabaseManager, table: str) -> list[str]:
+    """Column names that accept values (generated columns are left out)."""
+    return [c.name for c in get_columns(db, table) if not c.generated]
 
 
 def get_primary_key(db: DatabaseManager, table: str) -> list[str]:

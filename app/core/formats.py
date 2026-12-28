@@ -202,7 +202,7 @@ def import_json(db: DatabaseManager, path: str | Path, table: str) -> int:
     """
     columns, rows = read_json_records(path)
     with db.savepoint():
-        existing = schema.get_column_names(db, table) if table in schema.list_tables(db) \
+        existing = schema.get_writable_columns(db, table) if table in schema.list_tables(db) \
             else None
         if existing is None:
             types = infer_json_types(rows, len(columns))
