@@ -98,15 +98,19 @@ def split_sql_statements(text: str) -> list[SqlStatement]:
     stmt_start = 0
     pos = 0
     length = len(text)
+    line, line_pos = 1, 0  # counted onwards from the last statement, not from the start
 
     def emit(end: int) -> None:
+        nonlocal line, line_pos
         begin = _meaningful_start(text, stmt_start, end)
         if begin >= end:
             return
         sql = text[begin:end].rstrip()
         if not sql or sql == ";":
             return
-        statements.append(SqlStatement(sql, begin, end, text.count("\n", 0, begin) + 1))
+        line += text.count("\n", line_pos, begin)
+        line_pos = begin
+        statements.append(SqlStatement(sql, begin, end, line))
 
     while pos < length:
         match = _SPECIAL.search(text, pos)
