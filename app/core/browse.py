@@ -13,13 +13,14 @@ from app.core.utils import quote_identifier
 
 ROWID_ALIAS = "_rowid_"
 _NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
+_LEADING_ZERO = re.compile(r"[+-]?0\d.*")  # "0532…": a code, not a number
 _OPERATORS = ("<>", "!=", ">=", "<=", "=", ">", "<")
 
 
 def _coerce(value: str) -> Any:
     """Turn numeric filter text into int/float so comparisons are numeric."""
     text = value.strip()
-    if _NUMBER.fullmatch(text):
+    if _NUMBER.fullmatch(text) and not _LEADING_ZERO.fullmatch(text):
         try:
             return int(text)
         except ValueError:

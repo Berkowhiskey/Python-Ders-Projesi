@@ -17,6 +17,8 @@ from app.core.browse import BrowseQuery, parse_filter
         ("abc", '"c" LIKE ?', ["%abc%"]),
         ("a%", '"c" LIKE ?', ["a%"]),
         ("10~20", '"c" BETWEEN ? AND ?', [10, 20]),
+        ("=0532", '"c" = ?', ["0532"]),
+        (">0.5", '"c" > ?', [0.5]),
         ("NULL", '"c" IS NULL', []),
         ("not null", '"c" IS NOT NULL', []),
         ("=''", "\"c\" = ''", []),
