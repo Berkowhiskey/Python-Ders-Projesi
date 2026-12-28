@@ -45,3 +45,38 @@ def test_schema_map_weird_names(db):
     db.execute('CREATE TABLE "my table" ("a""b" TEXT, "çğü" INTEGER)')
     mapping = schema.get_schema_map(db)
     assert [c.name for c in mapping["my table"]] == ['a"b', "çğü"]
+
+
+def test_generated_columns_everywhere(db, tmp_path):
+    from app.core import browse, fake_data, formats, table_ops
+    from app.core import import_export as ie
+    from app.core.import_export import CsvOptions
+
+    db.execute("CREATE TABLE g (id INTEGER PRIMARY KEY, a INT NOT NULL, "
+               "b INT NOT NULL GENERATED ALWAYS AS (a * 2) STORED, c TEXT, "
+               "d AS (a + 1))")
+    db.execute("INSERT INTO g (a, c) VALUES (1, 'x')")
+    assert schema.get_column_names(db, "g") == ["id", "a", "b", "c", "d"]
+    assert schema.get_writable_columns(db, "g") == ["id", "a", "c"]
+    assert [c.name for c in schema.get_columns(db, "g") if c.generated] == ["b", "d"]
+    # dump round trip
+    ie.export_sql_dump(db, tmp_path / "g.sql")
+    db.execute("DROP TABLE g")
+    ie.import_sql_dump(db, tmp_path / "g.sql")
+    assert db.fetchall("SELECT * FROM g") == [(1, 1, 2, "x", 2)]
+    # every way of adding rows skips them
+    browse.insert_row(db, "g")
+    assert fake_data.insert_fake_rows(db, "g", 3) == 3
+    (tmp_path / "g.csv").write_text("id,a,c\n50,5,y\n", encoding="utf-8")
+    ie.import_csv(db, tmp_path / "g.csv", "g", CsvOptions(), create_table=False)
+    (tmp_path / "g.json").write_text('[{"id": 60, "a": 6, "b": 99}]', encoding="utf-8")
+    formats.import_json(db, tmp_path / "g.json", "g")
+    assert db.fetchone("SELECT b, d FROM g WHERE id = 50") == (10, 6)
+    assert db.fetchone("SELECT b FROM g WHERE id = 60") == (12,)
+    # Modify Table keeps the expression, also when the table is rebuilt
+    old = table_ops.load_table_def(db, "g")
+    new = table_ops.load_table_def(db, "g")
+    new.columns[3].type = "VARCHAR(20)"
+    assert table_ops.alter_table(db, old, new) == []
+    assert [c.name for c in schema.get_columns(db, "g") if c.generated] == ["b", "d"]
+    assert db.fetchone("SELECT a, b, c, d FROM g WHERE id = 50") == (5, 10, "y", 6)

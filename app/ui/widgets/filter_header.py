@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QHeaderView, QLineEdit, QTableView
 
 from app.ui.i18n import t
@@ -12,10 +13,12 @@ class FilterHeader(QHeaderView):
     """Shows a filter box below each column title; emits ``filters_changed`` (debounced)."""
 
     filters_changed = Signal(dict)  # {section index: text}
+    sort_requested = Signal(int, bool)  # section, True = add to the sort (Shift+click)
 
     def __init__(self, view: QTableView) -> None:
         super().__init__(Qt.Orientation.Horizontal, view)
         self._editors: list[QLineEdit] = []
+        self._shift_click = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(350)
@@ -23,9 +26,15 @@ class FilterHeader(QHeaderView):
         self.setSectionsClickable(True)
         self.setHighlightSections(True)
         self.setStretchLastSection(False)
+        self.sectionClicked.connect(
+            lambda section: self.sort_requested.emit(section, self._shift_click))
         self.sectionResized.connect(self._adjust_positions)
         self.sectionMoved.connect(self._adjust_positions)
         view.horizontalScrollBar().valueChanged.connect(self._adjust_positions)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        self._shift_click = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        super().mouseReleaseEvent(event)  # emits sectionClicked
 
     def set_filter_count(self, count: int) -> None:
         """Create ``count`` empty filter boxes (one per column)."""

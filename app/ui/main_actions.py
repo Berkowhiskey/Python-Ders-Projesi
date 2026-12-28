@@ -10,15 +10,19 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 
 from app import APP_NAME
-from app.core import import_export, pragmas, schema, table_ops
+from app.core import import_export, pragmas, schema, table_ops, view_ops
+from app.core.backup import backup_database
+from app.core.progress import OperationCancelled
 from app.core.table_ops import ForeignKeysEnabledError
-from app.core.utils import human_size, quote_identifier
+from app.core.utils import human_size
 from app.ui.dialogs.create_index import CreateIndexDialog
 from app.ui.dialogs.create_table import CreateTableDialog
+from app.ui.dialogs.create_view import CreateTriggerDialog, CreateViewDialog
 from app.ui.dialogs.export import ExportCsvDialog, ExportSqlDialog
 from app.ui.dialogs.import_csv import ImportCsvDialog
 from app.ui.dialogs.results import ResultsDialog
 from app.ui.i18n import t
+from app.ui.progress import run_with_progress
 
 if TYPE_CHECKING:
     from app.core.database import DatabaseManager
@@ -162,6 +166,45 @@ class DatabaseActionsMixin:
         self.statusBar().showMessage(t("status.index_created", name=dialog.index_def().name),
                                      5000)
 
+    def _names_for_completion(self) -> tuple[dict[str, list[str]], set[str]]:
+        columns = {name: [c.name for c in cols]
+                   for name, cols in schema.get_schema_map(self.db).items()}
+        return columns, set(schema.list_views(self.db))
+
+    def create_view(self) -> None:
+        """Edit > Create View (the dialog stays open until the view works)."""
+        if not self.db.is_open:
+            return
+        dialog = CreateViewDialog(*self._names_for_completion(), parent=self)
+        while dialog.exec() == QDialog.DialogCode.Accepted:
+            try:
+                view_ops.create_view(self.db, dialog.view_name(), dialog.select_sql())
+            except sqlite3.Error as exc:
+                self.show_error(exc, t("msg.view_failed"))
+                continue
+            self.statusBar().showMessage(t("status.view_created", name=dialog.view_name()), 5000)
+            return
+
+    def create_trigger(self, table: str = "") -> None:
+        """Edit > Create Trigger (the dialog stays open until the trigger compiles)."""
+        if not self.db.is_open:
+            return
+        columns, views = self._names_for_completion()
+        if not columns:
+            QMessageBox.information(self, APP_NAME, t("msg.no_tables"))
+            return
+        dialog = CreateTriggerDialog(columns, views,
+                                     table or self.browse_tab.current_table() or "", self)
+        while dialog.exec() == QDialog.DialogCode.Accepted:
+            trigger = dialog.trigger_def()
+            try:
+                view_ops.create_trigger(self.db, trigger)
+            except sqlite3.Error as exc:
+                self.show_error(exc, t("msg.trigger_failed"))
+                continue
+            self.statusBar().showMessage(t("status.trigger_created", name=trigger.name), 5000)
+            return
+
     # ------------------------------------------------------------------ import
     def import_csv(self, path: str | None = None) -> None:
         """File > Import > CSV."""
@@ -177,10 +220,14 @@ class DatabaseActionsMixin:
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            with _WaitCursor():
-                count = import_export.import_csv(self.db, path, dialog.table_name(),
-                                                 dialog.options(),
-                                                 create_table=dialog.create_new())
+            count = run_with_progress(
+                self, t("progress.import", name=Path(path).name),
+                lambda progress: import_export.import_csv(
+                    self.db, path, dialog.table_name(), dialog.options(),
+                    create_table=dialog.create_new(), progress=progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.import_cancelled"), 6000)
+            return
         except (sqlite3.Error, OSError, ValueError, UnicodeDecodeError) as exc:
             self.show_error(exc, t("msg.import_failed"))
             return
@@ -211,8 +258,12 @@ class DatabaseActionsMixin:
                 QMessageBox.StandardButton.Yes:
             return
         try:
-            with _WaitCursor():
-                count = import_export.import_sql_dump(self.db, path)
+            count = run_with_progress(
+                self, t("progress.import", name=Path(path).name),
+                lambda progress: import_export.import_sql_dump(self.db, path, progress=progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.import_cancelled"), 6000)
+            return
         except import_export.DumpImportError as exc:
             self.show_error(exc, t("msg.dump_failed", line=exc.line, sql=exc.sql[:200]))
             return
@@ -237,11 +288,14 @@ class DatabaseActionsMixin:
         if not path:
             return
         try:
-            with _WaitCursor():
-                columns = schema.get_column_names(self.db, dialog.table())
-                rows = self.db.iter_rows(f"SELECT * FROM {quote_identifier(dialog.table())}")
-                count = import_export.write_csv(path, columns, rows, dialog.options(),
-                                                dialog.newline_value())
+            count = run_with_progress(
+                self, t("progress.export", name=Path(path).name),
+                lambda progress: import_export.export_table_csv(
+                    self.db, dialog.table(), path, dialog.options(), dialog.newline_value(),
+                    progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.export_cancelled"), 6000)
+            return
         except (sqlite3.Error, OSError, LookupError, UnicodeEncodeError) as exc:
             self.show_error(exc, t("msg.export_failed"))
             return
@@ -266,7 +320,8 @@ class DatabaseActionsMixin:
 
     def export_sql(self) -> None:
         """File > Export > SQL dump."""
-        tables = schema.list_tables(self.db)
+        shadow = schema.shadow_tables(self.db)
+        tables = [name for name in schema.list_tables(self.db) if name not in shadow]
         dialog = ExportSqlDialog(tables, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
@@ -276,18 +331,35 @@ class DatabaseActionsMixin:
         if not path:
             return
         try:
-            with _WaitCursor():
-                count = import_export.export_sql_dump(
+            count = run_with_progress(
+                self, t("progress.export", name=Path(path).name),
+                lambda progress: import_export.export_sql_dump(
                     self.db, path, tables=dialog.selected_tables(),
                     include_data=dialog.include_data(), include_schema=dialog.include_schema(),
-                    include_other_objects=dialog.include_other_objects(),
-                )
+                    include_other_objects=dialog.include_other_objects(), progress=progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.export_cancelled"), 6000)
+            return
         except (sqlite3.Error, OSError) as exc:
             self.show_error(exc, t("msg.export_failed"))
             return
         self.statusBar().showMessage(t("status.dump_exported", n=count, path=path), 6000)
 
     # ------------------------------------------------------------------ tools
+    def backup(self) -> None:
+        """File > Back Up: copy the database next to the original file, without questions."""
+        if self.db.path is None:
+            return
+        try:
+            with _WaitCursor():
+                path = backup_database(self.db)
+        except (sqlite3.Error, OSError) as exc:
+            self.show_error(exc, t("msg.backup_failed"))
+            return
+        key = "status.backup_pending" if self.db.in_transaction else "status.backup_done"
+        self.statusBar().showMessage(t(key, name=path.name, size=human_size(path.stat().st_size)),
+                                     10_000)
+
     def compact_database(self) -> None:
         """Tools > Compact Database (VACUUM; needs no pending changes)."""
         if self.db.in_transaction:

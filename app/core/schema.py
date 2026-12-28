@@ -23,7 +23,7 @@ class SchemaObject:
 
 @dataclass(frozen=True)
 class ColumnInfo:
-    """A column as reported by PRAGMA table_info."""
+    """A column as reported by PRAGMA table_xinfo."""
 
     cid: int
     name: str
@@ -31,6 +31,7 @@ class ColumnInfo:
     notnull: bool
     default: str | None  # raw SQL default expression
     pk: int  # 1-based position in the primary key, 0 if not part of it
+    generated: bool = False  # GENERATED ALWAYS AS (...): readable, never written
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,27 @@ def list_tables(db: DatabaseManager) -> list[str]:
     return _names(db, "table")
 
 
+def is_virtual(sql: str | None) -> bool:
+    """True for the CREATE statement of a virtual table (FTS, R-Tree, ...)."""
+    return bool(re.match(r"CREATE\s+VIRTUAL\s+TABLE\b", strip_comments(sql or "").strip(),
+                         re.IGNORECASE))
+
+
+def shadow_tables(db: DatabaseManager) -> set[str]:
+    """Internal tables behind virtual tables, such as ``docs_data`` of an FTS table.
+
+    SQLite creates and fills them itself, so they must not be created by hand.
+    """
+    virtual = [o.name for o in list_objects(db) if o.type == "table" and is_virtual(o.sql)]
+    if not virtual:
+        return set()
+    suffixes = ("data", "idx", "content", "docsize", "config",  # FTS5
+                "segments", "segdir", "stat",  # FTS3/4 (and content, docsize)
+                "node", "parent", "rowid")  # R-Tree
+    candidates = {f"{name}_{suffix}".lower() for name in virtual for suffix in suffixes}
+    return {name for name in list_tables(db) if name.lower() in candidates}
+
+
 def list_views(db: DatabaseManager) -> list[str]:
     """Names of views."""
     return _names(db, "view")
@@ -107,17 +129,24 @@ def get_create_sql(db: DatabaseManager, name: str) -> str | None:
 
 
 def get_columns(db: DatabaseManager, table: str) -> list[ColumnInfo]:
-    """Columns of a table or view."""
-    rows = db.fetchall(
-        "SELECT cid, name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(?)",
+    """Columns of a table or view, exactly those that ``SELECT *`` returns."""
+    rows = db.fetchall(  # hidden: 1 = virtual table internals, 2 and 3 = generated columns
+        "SELECT cid, name, type, \"notnull\", dflt_value, pk, hidden "
+        "FROM pragma_table_xinfo(?) WHERE hidden <> 1",
         (table,),
     )
-    return [ColumnInfo(r[0], r[1], r[2] or "", bool(r[3]), r[4], r[5]) for r in rows]
+    return [ColumnInfo(r[0], r[1], r[2] or "", bool(r[3]), r[4], r[5], r[6] in (2, 3))
+            for r in rows]
 
 
 def get_column_names(db: DatabaseManager, table: str) -> list[str]:
     """Column names of a table or view."""
     return [c.name for c in get_columns(db, table)]
+
+
+def get_writable_columns(db: DatabaseManager, table: str) -> list[str]:
+    """Column names that accept values (generated columns are left out)."""
+    return [c.name for c in get_columns(db, table) if not c.generated]
 
 
 def get_primary_key(db: DatabaseManager, table: str) -> list[str]:
@@ -157,6 +186,18 @@ def is_without_rowid(db: DatabaseManager, table: str) -> bool:
     sql = get_create_sql(db, table) or ""
     return bool(re.search(r"\)\s*(?:STRICT\s*,\s*)?WITHOUT\s+ROWID\b", strip_comments(sql),
                           re.IGNORECASE))
+
+
+def rowid_name(db: DatabaseManager, table: str) -> str | None:
+    """A name that really means the rowid of ``table``.
+
+    A user column called "rowid" hides the built-in one, so the first of SQLite's three
+    names that is not a column is used (None if there is no usable name).
+    """
+    if is_without_rowid(db, table):
+        return None
+    taken = {name.lower() for name in get_column_names(db, table)}
+    return next((name for name in ("rowid", "_rowid_", "oid") if name not in taken), None)
 
 
 def has_autoincrement(db: DatabaseManager, table: str) -> bool:

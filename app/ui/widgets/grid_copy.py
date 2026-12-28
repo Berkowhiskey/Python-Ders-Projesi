@@ -16,7 +16,7 @@ from app.ui.i18n import t
 def selection_data(view: QTableView) -> tuple[list[str], list[list[Any]]]:
     """Columns and rows covered by the selection (bounding rows x selected columns).
 
-    The model must offer ``value(row, column)`` returning the raw cell value.
+    The model must offer ``columns`` and ``value(row, column)`` returning the raw cell value.
     """
     indexes = view.selectionModel().selectedIndexes() if view.selectionModel() else []
     if not indexes:
@@ -24,7 +24,7 @@ def selection_data(view: QTableView) -> tuple[list[str], list[list[Any]]]:
     model = view.model()
     rows = sorted({i.row() for i in indexes})
     columns = sorted({i.column() for i in indexes})
-    names = [str(model.headerData(c, Qt.Orientation.Horizontal)) for c in columns]
+    names = [model.columns[c] for c in columns]  # header texts may carry sort marks
     return names, [[model.value(r, c) for c in columns] for r in rows]
 
 

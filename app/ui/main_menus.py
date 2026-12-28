@@ -41,6 +41,8 @@ class MenuMixin:
                                          "tip.write")
         self.revert_action = self._action("act.revert", self.revert_changes, None,
                                           sp.SP_DialogResetButton, "tip.revert")
+        self.backup_action = self._action("act.backup", self.backup, "Ctrl+B",
+                                          sp.SP_DriveHDIcon, "tip.backup")
         self.quit_action = self._action("act.quit", self.close, "Ctrl+Q")
         self.import_csv_action = self._action("act.import_csv", self.import_csv)
         self.import_sql_action = self._action("act.import_sql", self.import_sql)
@@ -57,6 +59,9 @@ class MenuMixin:
         self.delete_object_action = self._action("act.delete_object", self.delete_selected_object)
         self.create_index_action = self._action("act.create_index",
                                                 lambda: self.create_index(""))
+        self.create_view_action = self._action("act.create_view", lambda: self.create_view())
+        self.create_trigger_action = self._action("act.create_trigger",
+                                                  lambda: self.create_trigger())
         # explicit keys: Qt has no standard Preferences/Quit shortcut on Windows
         self.preferences_action = self._action("act.preferences", self.show_preferences,
                                                "Ctrl+,")
@@ -81,6 +86,7 @@ class MenuMixin:
             self.close_action, self.import_csv_action, self.export_csv_action,
             self.export_sql_action, self.create_table_action, self.modify_table_action,
             self.delete_object_action, self.create_index_action, self.vacuum_action,
+            self.create_view_action, self.create_trigger_action, self.backup_action,
             self.integrity_action, self.fk_check_action, self.import_json_action,
             *self.export_format_actions, self.stats_action, self.fake_data_action,
             self.new_pane_action,
@@ -96,6 +102,7 @@ class MenuMixin:
         file_menu.addSeparator()
         file_menu.addAction(self.write_action)
         file_menu.addAction(self.revert_action)
+        file_menu.addAction(self.backup_action)
         file_menu.addSeparator()
         import_menu = file_menu.addMenu(t("menu.import"))
         import_menu.addAction(self.import_csv_action)
@@ -115,7 +122,9 @@ class MenuMixin:
                        self.delete_object_action):
             edit_menu.addAction(action)
         edit_menu.addSeparator()
-        edit_menu.addAction(self.create_index_action)
+        for action in (self.create_index_action, self.create_view_action,
+                       self.create_trigger_action):
+            edit_menu.addAction(action)
         edit_menu.addSeparator()
         edit_menu.addAction(self.preferences_action)
 
@@ -165,7 +174,8 @@ class MenuMixin:
         toolbar = self.addToolBar(t("toolbar.main"))
         toolbar.setObjectName("MainToolbar")
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        for action in (self.new_action, self.open_action, self.write_action, self.revert_action):
+        for action in (self.new_action, self.open_action, self.write_action, self.revert_action,
+                       self.backup_action):
             toolbar.addAction(action)
         toolbar.addSeparator()
         toolbar.addAction(self.create_table_action)

@@ -18,7 +18,7 @@ Amaç: Önce DB4S'in temel işlevlerini kısaca gösterip, sonra rakipte olmayac
 3. *Düzen > Tercihler…* → **Arayüz yazı boyutu: 12–13 pt**, **SQL editörü: 14 pt** (projeksiyonda okunur olsun).
 4. Pencereyi tam ekran yapın; *Görünüm > Tema > Açık* seçili olsun; açık fazla Gözat paneli varsa kapatın.
 5. Aşağıdaki SQL'leri bir metin dosyasında hazır tutun (yazarken hata riskine karşı kopyala-yapıştır için).
-6. Sunum makinesinde testleri bir kez çalıştırın. Hoca sorarsa kanıt olsun: `python -m pytest -q` → 215 passed.
+6. Sunum makinesinde testleri bir kez çalıştırın. Hoca sorarsa kanıt olsun: `python -m pytest -q` → 262 passed.
 
 ---
 
@@ -84,7 +84,7 @@ Amaç: Önce DB4S'in temel işlevlerini kısaca gösterip, sonra rakipte olmayac
 - **Veriyi Gözat** → ilk panelde `musteriler`, **+ Yeni panel** → yeni panelde `siparisler`: iki tablo yan yana (tıklanan panel mavi çerçeveyle etkin olur).
 - `F1` → aranabilir kısayol listesi.
 - Bitirirken **Değişiklikleri Geri Al** ile demo verisini temizleyin.
-- *"Toplam 31 özellik; 215 otomatik test ve her sürümde çalışan bir smoke test var. Çekirdek katman Qt'den bağımsız ve GUI açmadan test ediliyor. Teşekkürler!"*
+- *"Toplam 36 özellik; 262 otomatik test ve her sürümde çalışan bir smoke test var. Çekirdek katman Qt'den bağımsız ve GUI açmadan test ediliyor. Teşekkürler!"*
 
 ---
 
@@ -105,7 +105,7 @@ Amaç: Önce DB4S'in temel işlevlerini kısaca gösterip, sonra rakipte olmayac
 | SQL injection? | Değerler her zaman parametreyle (`?`) gönderiliyor. Tablo ve sütun adları `quote_identifier` ile tırnaklanıyor. Boşluklu, Türkçe ve `"` içeren adlar test ediliyor. |
 | Büyük tablolar? | `canFetchMore/fetchMore` ile 1000'lik parçalar (Tercihler'den değiştirilebilir); filtre ve sıralama SQL'de. |
 | Neden `executescript` yok? | Önce otomatik `COMMIT` yapıyor ve Geri Al'ı bozuyor. İfadeler kendi ayırıcımızla tek tek çalıştırılıyor ve hata satırı bildiriliyor. |
-| Nasıl test ettiniz? | Qt'den bağımsız core katmanı için pytest; arayüz için offscreen GUI testleri; `--smoke-test` bayrağı. Toplam 215 test. |
+| Nasıl test ettiniz? | Qt'den bağımsız core katmanı için pytest; arayüz için offscreen GUI testleri; `--smoke-test` bayrağı. Toplam 262 test. |
 
 ## Bir şey ters giderse
 

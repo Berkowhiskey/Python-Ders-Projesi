@@ -12,6 +12,8 @@ from app.core import browse, schema
 from app.core.browse import ROWID_ALIAS, BrowseQuery
 from app.core.cond_format import FormatRule, first_match
 from app.core.database import DatabaseManager
+from app.core.find_replace import convert_like
+from app.ui.i18n import t
 from app.ui.models.cell_format import cell_role_data, is_blob, is_image, thumbnail
 
 DEFAULT_CHUNK = 1000
@@ -53,10 +55,12 @@ class SqliteTableModel(QAbstractTableModel):
         self.null_text = null_text
         self._query: BrowseQuery | None = None
         self._columns: list[str] = []
+        self._generated: set[int] = set()  # generated columns are read-only
         self._rows: list[list[Any]] = []
         self._total = 0
         self._offset = 0  # 1 if the first fetched column is the rowid
         self.editable = False
+        self.order_stale = False  # an edit may have moved rows in the sort or the filter
         self.format_rules: list[FormatRule] = []
 
     # ------------------------------------------------------------------ setup
@@ -88,9 +92,12 @@ class SqliteTableModel(QAbstractTableModel):
             self.editable = False
         else:
             self._query = browse.make_browse_query(self._db, table)
-            self._columns = schema.get_column_names(self._db, table)
+            columns = schema.get_columns(self._db, table)
+            self._columns = [c.name for c in columns]
+            self._generated = {i for i, c in enumerate(columns) if c.generated}
             self._offset = 1 if self._query.with_rowid else 0
-            self.editable = schema.object_type(self._db, table) == "table"
+            self.editable = schema.object_type(self._db, table) == "table" and bool(
+                self._query.with_rowid or self._query.key_columns)
         self.reload()
 
     def set_filters(self, filters: dict[str, str]) -> None:
@@ -107,6 +114,7 @@ class SqliteTableModel(QAbstractTableModel):
 
     def reload(self) -> None:
         """Re-count and reload the first chunk."""
+        self.order_stale = False
         self.beginResetModel()
         self._rows = []
         self._total = 0
@@ -129,10 +137,12 @@ class SqliteTableModel(QAbstractTableModel):
         return not parent.isValid() and self._query is not None and len(self._rows) < self._total
 
     def fetchMore(self, parent: QModelIndex = QModelIndex()) -> None:  # noqa: N802
-        if parent.isValid() or self._query is None:
-            return
+        if not parent.isValid() and self._query is not None:
+            self._append_rows(self._chunk)
+
+    def _append_rows(self, count: int) -> None:
         try:
-            _cols, rows = browse.fetch_page(self._db, self._query, len(self._rows), self._chunk)
+            _cols, rows = browse.fetch_page(self._db, self._query, len(self._rows), count)
         except sqlite3.Error as exc:
             self.error_occurred.emit(str(exc))
             return
@@ -145,9 +155,10 @@ class SqliteTableModel(QAbstractTableModel):
         self.endInsertRows()
 
     def fetch_all_until(self, row_count: int) -> None:
-        """Load chunks until at least ``row_count`` rows are loaded (or all)."""
-        while len(self._rows) < row_count and self.canFetchMore():
-            self.fetchMore()
+        """Load rows until at least ``row_count`` are loaded (or all), with one query."""
+        missing = row_count - len(self._rows)
+        if missing > 0 and self.canFetchMore():
+            self._append_rows(max(missing, self._chunk))
 
     # ------------------------------------------------------------------ Qt model API
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: N802
@@ -193,15 +204,29 @@ class SqliteTableModel(QAbstractTableModel):
 
     def headerData(self, section: int, orientation: Qt.Orientation,  # noqa: N802
                    role: int = Qt.ItemDataRole.DisplayRole) -> Any:
+        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.ToolTipRole:
+            return t("browse.sort_tip")
         if role != Qt.ItemDataRole.DisplayRole:
             return None
         if orientation == Qt.Orientation.Horizontal:
-            return self._columns[section] if section < len(self._columns) else None
+            if section >= len(self._columns):
+                return None
+            return self._columns[section] + self._sort_mark(self._columns[section])
         return str(section + 1)
+
+    def _sort_mark(self, column: str) -> str:
+        """' ▲1', ' ▼2'... when several columns are sorted (one column uses Qt's arrow)."""
+        sort = self._query.sort if self._query else []
+        if len(sort) < 2:
+            return ""
+        for number, (name, order) in enumerate(sort, start=1):
+            if name == column:
+                return f" {'▼' if order == 'DESC' else '▲'}{number}"
+        return ""
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlag:
         base = super().flags(index)
-        if index.isValid() and self.editable and not is_blob(
+        if index.isValid() and self.is_editable(index.column()) and not is_blob(
             self.value(index.row(), index.column())
         ):
             base |= Qt.ItemFlag.ItemIsEditable
@@ -221,12 +246,16 @@ class SqliteTableModel(QAbstractTableModel):
         if isinstance(value, str):
             if old is None and value == "":
                 return False
-            value = _convert_like(old, value)
+            value = convert_like(old, value)
         if value == old and type(value) is type(old):
             return False
         return self.set_cell_value(index.row(), index.column(), value)
 
     # ------------------------------------------------------------------ editing
+    def is_editable(self, column: int) -> bool:
+        """True if values of this column can be changed."""
+        return self.editable and column not in self._generated
+
     def row_key(self, row: int) -> dict[str, Any]:
         """Identity of a loaded row: rowid or primary key values."""
         assert self._query is not None
@@ -237,19 +266,23 @@ class SqliteTableModel(QAbstractTableModel):
 
     def set_cell_value(self, row: int, column: int, value: Any) -> bool:
         """Write a value (any type, including None and bytes) to the database."""
-        if not self.editable or self._query is None:
+        if not self.is_editable(column) or self._query is None:
             return False
         try:
             key = self.row_key(row)
-            browse.update_cell(self._db, self._query.table, key, self._columns[column], value)
+            browse.update_cell(self._db, self._query.table, key, self._columns[column], value,
+                               self._query.rowid_name)
             if not self._query.with_rowid and self._columns[column] in key:
                 key[self._columns[column]] = value
-            fresh = browse.fetch_row(self._db, self._query.table, key, self._query.with_rowid)
+            fresh = browse.fetch_row(self._db, self._query.table, key, self._query.with_rowid,
+                                     self._query.rowid_name)
         except sqlite3.Error as exc:
             self.error_occurred.emit(str(exc))
             return False
         if fresh is not None:
             self._rows[row] = list(fresh)
+        if self._query.filters or self._query.sort:
+            self.order_stale = True
         left = self.index(row, 0)
         self.dataChanged.emit(left, self.index(row, len(self._columns) - 1))
         return True
@@ -278,22 +311,10 @@ class SqliteTableModel(QAbstractTableModel):
             return 0
         try:
             keys = [self.row_key(r) for r in sorted(set(rows))]
-            deleted = browse.delete_rows(self._db, self._query.table, keys)
+            deleted = browse.delete_rows(self._db, self._query.table, keys,
+                                         self._query.rowid_name)
         except sqlite3.Error as exc:
             self.error_occurred.emit(str(exc))
             return 0
         self.reload()
         return deleted
-
-
-def _convert_like(old: Any, text: str) -> Any:
-    """Keep numeric types when the user edits a numeric cell with numeric text."""
-    if isinstance(old, bool) or not isinstance(old, (int, float)):
-        return text
-    try:
-        return int(text)
-    except ValueError:
-        try:
-            return float(text.replace(",", ".")) if text.count(",") <= 1 else text
-        except ValueError:
-            return text

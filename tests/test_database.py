@@ -101,6 +101,15 @@ def test_savepoint_rolls_back_only_inner(people_db):
     assert people_db.fetchone("SELECT age FROM people WHERE id = 1") == (99,)
 
 
+def test_failed_savepoint_leaves_no_empty_transaction(people_db):
+    with pytest.raises(sqlite3.Error):
+        with people_db.savepoint():
+            people_db.execute("DELETE FROM people")
+            people_db.execute("INSERT INTO nope VALUES (1)")
+    assert not people_db.in_transaction
+    assert people_db.fetchone("SELECT COUNT(*) FROM people") == (4,)
+
+
 def test_executemany_and_fetch_helpers(db):
     db.execute("CREATE TABLE t (a, b)")
     assert db.executemany("INSERT INTO t VALUES (?, ?)", [(1, "x"), (2, "y")]) == 2
@@ -116,6 +125,19 @@ def test_iter_rows_batches(db):
         list(range(25))
 
 
+def test_iter_rows_runs_the_query_once_and_releases_the_table(db):
+    db.execute("CREATE TABLE t (a)")
+    db.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(50)])
+    db.commit()
+    entries = []
+    db.add_log_listener(entries.append)
+    rows = db.iter_rows("SELECT a FROM t", batch_size=10)
+    assert next(rows) == (0,)
+    rows.close()  # stopped half-way
+    assert len(entries) == 1
+    db.execute("DROP TABLE t")
+
+
 def test_tools(people_db):
     assert people_db.integrity_check() == ["ok"]
     assert people_db.foreign_key_check() == []
@@ -125,3 +147,15 @@ def test_tools(people_db):
         people_db.vacuum()
     assert people_db.sqlite_version()
     people_db.interrupt()  # harmless when nothing runs
+
+
+def test_failed_open_keeps_the_current_database(people_db, tmp_path):
+    bad = tmp_path / "bad.db"
+    bad.write_bytes(b"this is not a database at all, definitely not" * 10)
+    path = people_db.path
+    with pytest.raises(sqlite3.DatabaseError):
+        people_db.open(bad)
+    with pytest.raises(FileNotFoundError):
+        people_db.open(tmp_path / "missing.db")
+    assert people_db.path == path
+    assert people_db.fetchone("SELECT COUNT(*) FROM people") == (4,)

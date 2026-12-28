@@ -276,6 +276,73 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
                             "{tables}"),
     "fake.done": ("{n} test satırı '{table}' tablosuna eklendi (Yaz ile kalıcı olur).",
                   "{n} test rows added to '{table}' (Write Changes makes them permanent)."),
+    # F33 sorting by several columns
+    "browse.sort_tip": ("Tık: bu sütuna göre sırala · Shift+tık: sıralamaya ekle",
+                        "Click: sort by this column · Shift+click: add it to the sort"),
+    "keys.shift_click": ("Shift + başlığa tık", "Shift + click a title"),
+    "keys.sort_more": ("Sütunu sıralamaya ekle / ters çevir / çıkar",
+                       "Add the column to the sort / reverse / remove"),
+    # F34 views and triggers
+    "act.create_view": ("Görünüm Oluştur", "Create View"),
+    "act.create_trigger": ("Tetikleyici Oluştur", "Create Trigger"),
+    "dlg.object_name": ("Ad:", "Name:"),
+    "dlg.preview": ("Çalıştırılacak SQL:", "SQL to be executed:"),
+    "dlg.view_select": ("Görünümün SELECT sorgusu:", "SELECT statement of the view:"),
+    "dlg.trigger_body": ("Çalışacak ifadeler (yeni satır: NEW.sütun, eski satır: OLD.sütun):",
+                         "Statements to run (new row: NEW.column, old row: OLD.column):"),
+    "dlg.trigger_timing": ("Zaman:", "Timing:"),
+    "dlg.trigger_event": ("Olay:", "Event:"),
+    "dlg.trigger_columns": ("Yalnızca bu sütunlar\n(boş: hepsi):", "Only these columns\n"
+                            "(none: all):"),
+    "dlg.trigger_when": ("Koşul (WHEN):", "Condition (WHEN):"),
+    "err.empty_name": ("Bir ad yazın.", "Enter a name."),
+    "err.empty_select": ("Bir SELECT sorgusu yazın.", "Enter a SELECT statement."),
+    "err.one_select": ("Görünüm tek bir SELECT sorgusundan oluşmalı.",
+                       "A view consists of exactly one SELECT statement."),
+    "err.empty_body": ("En az bir ifade yazın.", "Enter at least one statement."),
+    "err.body_statements": ("Tetikleyicide yalnızca INSERT, UPDATE, DELETE ve SELECT "
+                            "kullanılabilir.",
+                            "A trigger may contain only INSERT, UPDATE, DELETE and SELECT."),
+    "msg.view_failed": ("Görünüm oluşturulamadı.", "Could not create the view."),
+    "msg.trigger_failed": ("Tetikleyici oluşturulamadı.", "Could not create the trigger."),
+    "status.view_created": ("'{name}' görünümü oluşturuldu", "View '{name}' created"),
+    "status.trigger_created": ("'{name}' tetikleyicisi oluşturuldu", "Trigger '{name}' created"),
+    # F35 backup
+    "act.backup": ("Ye&dek Al", "&Back Up"),
+    "tip.backup": ("Veritabanının tarihli bir kopyasını aynı klasöre kaydeder",
+                   "Saves a dated copy of the database in the same folder"),
+    "msg.backup_failed": ("Yedek alınamadı.", "Could not back up the database."),
+    "status.backup_done": ("Yedek alındı: {name} ({size})", "Backup created: {name} ({size})"),
+    "status.backup_pending": (
+        "Yedek alındı: {name} ({size}). Yazılmamış değişiklikler yedeğe dahil değil.",
+        "Backup created: {name} ({size}). Unwritten changes are not included."),
+    # F36 progress of imports and exports
+    "progress.cancel": ("İptal", "Cancel"),
+    "progress.import": ("İçe aktarılıyor: {name}", "Importing: {name}"),
+    "progress.export": ("Dışa aktarılıyor: {name}", "Exporting: {name}"),
+    "status.import_cancelled": ("İçe aktarma iptal edildi, veritabanı değişmedi.",
+                                "Import cancelled, the database was not changed."),
+    "status.export_cancelled": ("Dışa aktarma iptal edildi, dosya yazılmadı.",
+                                "Export cancelled, no file was written."),
+    # F37 find and replace in Browse Data
+    "bfind.button": ("Bul / değiştir", "Find / replace"),
+    "bfind.tip": ("Tablonun tüm satırlarında ara (Ctrl+F) ve değiştir (Ctrl+H)",
+                  "Search (Ctrl+F) and replace (Ctrl+H) in all rows of the table"),
+    "bfind.all_columns": ("Tüm sütunlar", "All columns"),
+    "bfind.column_tip": ("Aranacak sütun", "Column to search in"),
+    "bfind.confirm": (
+        "'{table}' tablosunda {rows} satırdaki {n} hücre değiştirilsin mi?\n"
+        "(Değişiklikleri Geri Al ile geri alınabilir.)",
+        "Replace in {n} cells of {rows} rows in '{table}'?\n"
+        "(Revert Changes can undo this.)"),
+    "bfind.confirm_filtered": (
+        "'{table}' tablosunun filtrelenmiş satırlarında, {rows} satırdaki {n} hücre "
+        "değiştirilsin mi?\n(Değişiklikleri Geri Al ile geri alınabilir.)",
+        "Replace in {n} cells of {rows} rows, among the filtered rows of '{table}'?\n"
+        "(Revert Changes can undo this.)"),
+    "bfind.done": ("{n} hücre değiştirildi (Yaz ile kalıcı olur)",
+                   "{n} cells changed (Write Changes makes them permanent)"),
+    "progress.search": ("Tabloda aranıyor…", "Searching the table…"),
     # F31 browse panes
     "browse.new_pane": ("Yeni panel", "New pane"),
     "browse.new_pane_tip": ("Başka bir tabloyu yan yana göster (Ctrl+Shift+B, en fazla 4)",

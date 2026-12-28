@@ -893,3 +893,239 @@ def test_multiple_browse_panes(window, qapp):
     assert area.panes() == [primary] and window.browse_tab is primary
     area.close_pane(primary)  # the primary pane cannot be closed
     assert area.panes() == [primary]
+
+
+def test_closing_warns_about_sql_that_was_never_saved(window, qapp):
+    editor = window.sql_tab.current_page().editor
+    assert not window.sql_tab.has_unsaved_pages()  # an empty page needs no warning
+    editor.insertPlainText("SELECT 'önemli sorgu';")
+    window.answers["question"] = QMessageBox.StandardButton.No
+    assert not window.close()
+    assert "önemli sorgu" in editor.toPlainText() and window.db.is_open
+    window.answers["question"] = QMessageBox.StandardButton.Yes
+
+
+def test_grid_edits_one_row_of_a_table_with_a_rowid_column(window):
+    window.db.execute("CREATE TABLE r (rowid TEXT, v TEXT)")
+    window.db.executemany("INSERT INTO r VALUES (?, ?)", [("a", "1"), ("a", "2")])
+    window.browse_table("r")
+    model = window.browse_tab.model
+    assert model.setData(model.index(0, 1), "x")
+    assert window.db.fetchall("SELECT v FROM r") == [("x",), ("2",)]
+    assert model.delete_rows([0]) == 1 and model.total_rows == 1
+    window.db.execute("CREATE TABLE hidden (rowid, _rowid_, oid)")
+    window.browse_table("hidden")
+    assert not window.browse_tab.model.editable
+
+
+def test_generated_columns_are_shown_in_place_and_read_only(window):
+    window.db.execute("CREATE TABLE g (a INT, b INT GENERATED ALWAYS AS (a * 2), c TEXT)")
+    window.db.execute("INSERT INTO g (a, c) VALUES (1, 'x')")
+    window.browse_table("g")
+    model = window.browse_tab.model
+    assert model.columns == ["a", "b", "c"]
+    assert [model.value(0, i) for i in range(3)] == [1, 2, "x"]
+    assert not model.flags(model.index(0, 1)) & Qt.ItemFlag.ItemIsEditable
+    assert not model.set_cell_value(0, 1, 5)
+    assert model.setData(model.index(0, 0), "4")
+    assert model.value(0, 1) == 8 and window.errors == []
+
+
+def test_shift_click_sorts_by_several_columns(window, qapp):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+
+    from app.ui.widgets.grid_copy import selection_data
+
+    window.show()
+    window.browse_table("musteriler")
+    tab = window.browse_tab
+    model, header = tab.model, tab.header
+    qapp.processEvents()
+
+    def click(column, modifier=Qt.KeyboardModifier.NoModifier):
+        x = header.sectionViewportPosition(model.columns.index(column)) + 12
+        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, modifier, QPoint(x, 6))
+
+    shift = Qt.KeyboardModifier.ShiftModifier
+    click("sehir")
+    assert model.query.sort == [("sehir", "ASC")] and header.isSortIndicatorShown()
+    click("sehir")
+    assert model.query.sort == [("sehir", "DESC")]
+    click("sehir")
+    click("id", shift)
+    click("id", shift)
+    assert model.query.sort == [("sehir", "ASC"), ("id", "DESC")]
+    horizontal = Qt.Orientation.Horizontal
+    city, key = model.columns.index("sehir"), model.columns.index("id")
+    assert model.headerData(city, horizontal) == "sehir ▲1"
+    assert model.headerData(key, horizontal) == "id ▼2"
+    pairs = [(model.value(r, city), model.value(r, key)) for r in range(model.rowCount())]
+    for (city_a, id_a), (city_b, id_b) in zip(pairs, pairs[1:], strict=False):
+        assert city_a != city_b or id_a > id_b
+    assert not tab.view.selectionModel().hasSelection()  # titles sort, they do not select
+    tab.view.selectAll()
+    assert selection_data(tab.view)[0] == model.columns  # copied names have no arrows
+    model.set_filters({"id": "<100"})
+    window.db.execute("CREATE TABLE yeni (a)")  # a schema refresh keeps the sort and filter
+    qapp.processEvents()
+    assert model.total_rows == 99
+    assert model.query.sort == [("sehir", "ASC"), ("id", "DESC")]
+    click("id", shift)
+    assert model.headerData(city, horizontal) == "sehir"
+    window.browse_table("urunler")
+    assert model.query.sort == [] and not header.isSortIndicatorShown()
+
+
+def test_create_view_and_trigger_dialogs(window, qapp, monkeypatch):
+    from app.core import schema
+    from app.ui.dialogs.create_view import CreateTriggerDialog, CreateViewDialog
+
+    attempts = []
+
+    def view_exec(dialog):
+        attempts.append(dialog)
+        ok = dialog.button_box.button(dialog.button_box.StandardButton.Ok)
+        if len(attempts) == 1:
+            assert not ok.isEnabled() and dialog.error_label.text()
+            dialog.name_edit.setText("pahalı ürünler")
+            dialog.editor.setPlainText("SELECT ad, fiyatt FROM urunler WHERE fiyat > 1000;")
+        else:  # the same dialog comes back with the text still there
+            assert dialog is attempts[0] and "fiyatt" in dialog.editor.toPlainText()
+            dialog.editor.setPlainText("SELECT ad, fiyat FROM urunler WHERE fiyat > 1000;")
+        assert ok.isEnabled()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(CreateViewDialog, "exec", view_exec)
+    window.create_view_action.trigger()
+    qapp.processEvents()
+    assert len(attempts) == 2 and len(window.errors) == 1 and "fiyatt" in window.errors[0]
+    window.browse_table("pahalı ürünler")
+    assert window.browse_tab.model.total_rows == 5
+
+    def trigger_exec(dialog):
+        assert dialog.table_combo.currentText() == "urunler"
+        dialog.name_edit.setText("trg_ad")
+        dialog.event_combo.setCurrentText("UPDATE")
+        dialog.column_list.item(1).setCheckState(Qt.CheckState.Checked)
+        dialog.when_edit.setText("NEW.ad <> OLD.ad")
+        dialog.editor.setPlainText("INSERT INTO kategoriler (ad) VALUES (NEW.ad)")
+        assert 'UPDATE OF "ad" ON "urunler"' in dialog.preview.toPlainText()
+        dialog.table_combo.setCurrentText("pahalı ürünler")
+        assert dialog.timing_combo.currentText() == "INSTEAD OF"
+        dialog.table_combo.setCurrentText("urunler")
+        dialog.column_list.item(1).setCheckState(Qt.CheckState.Checked)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(CreateTriggerDialog, "exec", trigger_exec)
+    window.structure_tab.create_trigger_requested.emit("urunler")
+    assert "trg_ad" in schema.list_triggers(window.db)
+    window.db.execute("UPDATE urunler SET ad = 'Yeni ad' WHERE id = 1")
+    assert window.db.fetchone("SELECT COUNT(*) FROM kategoriler WHERE ad = 'Yeni ad'") == (1,)
+
+
+def test_backup_action(window, tmp_path):
+    window.backup_action.trigger()
+    copies = list(tmp_path.glob("demo_yedek_*.db"))
+    assert len(copies) == 1 and copies[0].name in window.statusBar().currentMessage()
+    assert window.db.path.name == "demo.db" and not window.db.in_transaction
+    window.db.execute("DELETE FROM stok_hareketleri")
+    window.backup_action.trigger()
+    assert len(list(tmp_path.glob("demo_yedek_*.db"))) == 2
+    assert "Yazılmamış" in window.statusBar().currentMessage()
+    window.db.rollback()
+    window.close_database()
+    assert not window.backup_action.isEnabled()
+
+
+def test_cancel_button_stops_an_import(window, qapp, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QProgressDialog
+
+    from app.core import schema
+    from app.ui import main_actions, progress
+
+    path = tmp_path / "büyük.csv"
+    path.write_text("a,b\n" + "1,x\n" * 60_000, encoding="utf-8")
+    monkeypatch.setattr(main_actions.ImportCsvDialog, "exec",
+                        lambda d: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(progress, "SHOW_AFTER_MS", 0)
+    monkeypatch.setattr(progress, "REFRESH_S", 0)
+    window.show()
+    seen = []
+    original = QProgressDialog.setValue
+
+    def set_value(dialog, value):
+        original(dialog, value)
+        seen.append(value)
+        assert window._busy and not window.import_csv_action.isEnabled()
+        if value > 600:
+            dialog.cancel()
+
+    monkeypatch.setattr(QProgressDialog, "setValue", set_value)
+    window.tabs.setCurrentWidget(window.pragmas_tab)
+    window.import_csv(str(path))
+    assert window.tabs.currentWidget() is window.pragmas_tab  # the user is not moved away
+    qapp.processEvents()
+    assert seen[-1] > 600 and "iptal" in window.statusBar().currentMessage()
+    assert "büyük" not in schema.list_tables(window.db) and window.errors == []
+    assert not window._busy and window.import_csv_action.isEnabled()
+    assert not window.windowTitle().endswith("*")
+    monkeypatch.setattr(QProgressDialog, "setValue", original)
+    window.import_csv(str(path))
+    assert window.browse_tab.current_table() == "büyük"
+    assert window.browse_tab.model.total_rows == 60_000
+
+
+def test_browse_find_and_replace(window, qapp):
+    from PySide6.QtTest import QTest
+
+    window.show()
+    window.browse_table("siparis_detaylari")
+    tab, bar = window.browse_tab, window.browse_tab.find_bar
+    tab.view.setFocus()
+    qapp.processEvents()
+    QTest.keyClick(tab.view, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    assert bar.isVisible() and not bar.replace_edit.isVisible()
+    # a match beyond the 1000 loaded rows is found and loaded
+    last = window.db.fetchone("SELECT siparis_id FROM siparis_detaylari "
+                              "ORDER BY rowid DESC LIMIT 1")[0]
+    bar.column_combo.setCurrentText("siparis_id")
+    bar.find_edit.setText(str(last))
+    QTest.keyClick(bar.find_edit, Qt.Key.Key_Return)
+    row = tab.view.currentIndex().row()
+    assert row >= 1000 and tab.model.value(row, 0) == last
+    bar.find_edit.setText("yok böyle bir şey")
+    assert not tab.find_next() and bar.message.text() == "Bulunamadı"
+
+    window.browse_table("musteriler")
+    model = tab.model
+    city = model.columns.index("sehir")
+    assert bar.column() is None  # the column belonged to the other table
+    total = window.db.fetchone("SELECT COUNT(*) FROM musteriler WHERE sehir = 'İzmir'")[0]
+    model.set_filters({"sehir": "izmir"})
+    tab.view.setCurrentIndex(model.index(0, 0))
+    bar.show_bar(replace=True)
+    bar.find_edit.setText("izmir")
+    bar.replace_edit.setText("Manisa")
+    tab.replace_current()  # goes to the first match
+    assert tab.view.currentIndex().column() == city and not window.db.in_transaction
+    tab.replace_current()  # replaces it; the row leaves the filter, the next one is selected
+    assert model.total_rows == total - 1
+    assert tab.view.currentIndex().row() == 0 and model.value(0, city) == "İzmir"
+    bar.replace_edit.setText("İzmirli")  # still matches: goes on instead of repeating
+    row = tab.view.currentIndex().row()
+    tab.replace_current()
+    assert tab.view.currentIndex().row() == row + 1 and model.value(row, city) == "İzmirli"
+    bar.replace_edit.setText("Manisa")
+    window.answers["question"] = QMessageBox.StandardButton.No
+    assert tab.replace_all() == 0 and model.total_rows == total - 1
+    window.answers["question"] = QMessageBox.StandardButton.Yes
+    assert tab.replace_all() == total - 1 and model.total_rows == 0
+    assert window.db.fetchone("SELECT COUNT(*) FROM musteriler WHERE sehir LIKE 'Manisa%'")[0] \
+        >= total
+    QTest.keyClick(bar.find_edit, Qt.Key.Key_Escape)
+    assert not bar.isVisible() and window.errors == []
+    window.browse_table("musteri_siparis_ozeti")  # views can be searched, not changed
+    bar.find_edit.setText("a")
+    assert bar.next_button.isEnabled() and not bar.replace_all_button.isEnabled()
+    window.revert_changes()

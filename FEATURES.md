@@ -2,7 +2,7 @@
 
 Sunumda kanıt olarak kullanılır. Biten her özellik `[x]` ile işaretlenir; yanında nasıl deneneceği (menü yolu / kısayol) yazılır.
 
-**Doğrulama:** İşaretli her madde otomatik testlerle desteklenir: 215 test (core + offscreen GUI). `tests/test_features_audit.py` bu dosyadaki ayrıntıları tek tek dener: sürükle-bırak, kısayollar, Hücre Düzenle modları, CSV/dump seçenekleri, komut satırı… Ayrıca `python main.py --smoke-test` her özelliği kısaca çalıştırır. Son denetim: 24.12.2026.
+**Doğrulama:** İşaretli her madde otomatik testlerle desteklenir: 262 test (core + offscreen GUI). `tests/test_features_audit.py` bu dosyadaki ayrıntıları tek tek dener: sürükle-bırak, kısayollar, Hücre Düzenle modları, CSV/dump seçenekleri, komut satırı… Ayrıca `python main.py --smoke-test` her özelliği kısaca çalıştırır. Son denetim: 28.12.2026.
 
 Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py sample_data/demo.db`
 
@@ -35,7 +35,7 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - *Veriyi Gözat* sekmesi: tablo seçici; 1000'lik parçalarla **lazy loading** (`siparis_detaylari` tablosunda kaydırarak görülebilir)
   - Hücreye çift tıklayıp düzenleme; NULL gri-italik; BLOB `Görüntü (n bayt)` + küçük resim
   - **Yeni kayıt** / **Kaydı sil** butonları; başlığa tıklayarak sıralama (SQL `ORDER BY`)
-  - **Sütun başına filtre satırı**: `abc` (içerir), `=abc`, `>10`, `<=5`, `<>3`, `10~20` (arasında), `NULL`, `NOT NULL` (SQL `WHERE`)
+  - **Sütun başına filtre satırı** (Türkçe harflerde büyük/küçük duyarsız, `%` joker): `abc` (içerir), `=abc`, `>10`, `<=5`, `<>3`, `10~20` (arasında), `NULL`, `NOT NULL` (SQL `WHERE`)
   - Satır sayısı panelde ve durum çubuğunda; görünümler (view) salt okunur; `Ctrl+C` seçili hücreleri kopyalar; `F5` yeniler
 - [x] **F09** Execute SQL sekmesi
   - *SQL Çalıştır* sekmesi: sözdizimi renklendirme + satır numarası + geçerli satır vurgusu
@@ -135,3 +135,23 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - [README.md](README.md): tanıtım, **ekran görüntüleri** (`docs/screenshots/`), kurulum (Windows / macOS / Linux), kullanım (başlatma, temel iş akışı, ayarlar), testler, mimari, ekip
   - [DEMO.md](DEMO.md): sunum öncesi hazırlık + 5 dakikalık adım adım senaryo (süreleriyle), soru-cevap ve yedek plan
   - Bu dosya: tüm maddeler denetlendi; denetimde bulunan 3 hata düzeltildi (Windows'ta `Ctrl+Q` / `Ctrl+,` kısayolları, pragma seçeneklerinde büyük/küçük harf, koyu modlu Windows'ta açık tema)
+
+## Faz 4 — Sonradan eklenenler
+
+- [x] **F33** Birden çok sütuna göre sıralama
+  - *Veriyi Gözat*: başlığa tık tek sütuna göre sıralar; **Shift+tık** sütunu sıralamaya ekler, tekrar Shift+tık ters çevirir, üçüncüsü çıkarır
+  - Birden çok sütunda başlıklar sırayı gösterir (`sehir ▲1`, `ad ▼2`); metin sütunları Türk alfabesine göre sıralanır (c < ç < d)
+- [x] **F34** Görünüm ve tetikleyici oluşturma
+  - *Düzen > Görünüm Oluştur* / *Tetikleyici Oluştur*, Yapı sekmesindeki butonlar veya tabloya sağ tık
+  - Görünüm: ad + SELECT; tetikleyici: AFTER / BEFORE (görünümlerde INSTEAD OF), INSERT / UPDATE / DELETE, isteğe bağlı sütunlar ve WHEN koşulu
+  - Otomatik tamamlama ve canlı SQL önizleme; olmayan tablo veya sütun oluşturma anında yakalanır, hata olursa yazılanlar kaybolmaz
+- [x] **F35** Tek tuşla yedek
+  - *Dosya > Yedek Al* (`Ctrl+B`) veya araç çubuğu: veritabanının tarihli kopyası aynı klasöre yazılır (`demo_yedek_20261228_120000.db`), var olan dosyanın üzerine yazılmaz
+  - SQLite'ın yedekleme arayüzü kullanılır; yazılmamış değişiklikler yedeğe girmez ve durum çubuğunda bu belirtilir
+- [x] **F36** İçe / dışa aktarmada ilerleme çubuğu ve iptal
+  - 0,4 saniyeden uzun süren CSV, JSON, SQL, Markdown ve HTML aktarmalarında yüzde çubuğu ve **İptal** düğmesi çıkar, pencere donmaz
+  - İptal edilen içe aktarma tamamen geri alınır (önceden bekleyen değişiklikler korunur); iptal edilen dışa aktarma yarım dosya bırakmaz ve üzerine yazılacak eski dosyaya dokunmaz
+- [x] **F37** Veriyi Gözat'ta bul ve değiştir
+  - `Ctrl+F` / `Ctrl+H` veya **Bul / değiştir** butonu: tablonun **tüm** satırlarında arar (yalnızca yüklenenlerde değil); tek sütun veya tüm sütunlar, `F3` / `Shift+F3` ile gezinme, Türkçe harflerde büyük/küçük duyarsız
+  - *Değiştir* seçili hücreyi, *Tümünü değiştir* filtrelenmiş satırlardaki bütün eşleşmeleri değiştirir: önce kaç hücrenin değişeceğini sorar, hepsi birlikte yapılır, Geri Al ile geri alınabilir
+  - Sayı hücreleri sayı kalır; NULL, BLOB ve hesaplanan sütunlar atlanır

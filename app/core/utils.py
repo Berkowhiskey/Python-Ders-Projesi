@@ -98,15 +98,19 @@ def split_sql_statements(text: str) -> list[SqlStatement]:
     stmt_start = 0
     pos = 0
     length = len(text)
+    line, line_pos = 1, 0  # counted onwards from the last statement, not from the start
 
     def emit(end: int) -> None:
+        nonlocal line, line_pos
         begin = _meaningful_start(text, stmt_start, end)
         if begin >= end:
             return
         sql = text[begin:end].rstrip()
         if not sql or sql == ";":
             return
-        statements.append(SqlStatement(sql, begin, end, text.count("\n", 0, begin) + 1))
+        line += text.count("\n", line_pos, begin)
+        line_pos = begin
+        statements.append(SqlStatement(sql, begin, end, line))
 
     while pos < length:
         match = _SPECIAL.search(text, pos)
@@ -208,6 +212,21 @@ def needs_no_transaction(sql: str) -> bool:
 def fold_text(text: str) -> str:
     """Case-fold for searching; Turkish dotted/dotless i are treated as equal."""
     return text.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
+
+
+# "ç" sorts after every "c…" and before "d": base letter + the highest character.
+_AFTER = "\uffff"
+_TR_SORT = str.maketrans({
+    "I": "h" + _AFTER, "ı": "h" + _AFTER, "İ": "i",
+    **{ch: base + _AFTER for base, letters in
+       {"c": "çÇ", "g": "ğĞ", "o": "öÖ", "s": "şŞ", "u": "üÜ"}.items() for ch in letters},
+    "â": "a", "Â": "a", "î": "i", "Î": "i", "û": "u", "Û": "u",
+})
+
+
+def turkish_sort_key(text: str) -> str:
+    """Key that orders text by the Turkish alphabet, ignoring case (c < ç < d, h < ı < i)."""
+    return text.translate(_TR_SORT).lower()
 
 
 def app_data_dir() -> Path:

@@ -121,6 +121,8 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         st.delete_requested.connect(self.delete_object)
         st.create_table_requested.connect(self.create_table)
         st.create_index_requested.connect(self.create_index)
+        st.create_view_requested.connect(self.create_view)
+        st.create_trigger_requested.connect(self.create_trigger)
         self._connect_pane(self.browse_area.primary)
         self.browse_area.pane_added.connect(self._connect_pane)
         self.browse_area.active_changed.connect(lambda _p: self._on_active_pane_changed())
@@ -130,7 +132,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         self.sql_tab.export_result_requested.connect(self.export_result)
         self.er_tab.browse_requested.connect(self.browse_table)
         self.sql_tab.query_run.connect(self._on_query_run)
-        self.sql_tab.running_changed.connect(self._set_busy)
+        self.sql_tab.running_changed.connect(lambda running: self.set_busy(running))
         self.sql_tab.favorite_requested.connect(self.save_favorite)
         self.history_dock.sql_requested.connect(self.open_sql_text)
         self.sql_tab.executed.connect(lambda _r: self.plot_dock.source_changed("sql"))
@@ -168,17 +170,21 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         self.setWindowTitle(title + (" *" if dirty else ""))
         self.path_label.setText(str(self.db.path) if self.db.path else t("status.no_db"))
 
-    def _set_busy(self, busy: bool) -> None:
-        """Lock everything that touches the database while a background query runs."""
+    def set_busy(self, busy: bool, message: str = "", lock_tabs: bool = True) -> None:
+        """Lock everything that touches the database while a query, import or export runs.
+
+        ``lock_tabs=False`` is for operations behind a modal dialog: disabling the current
+        tab would make Qt switch to another one.
+        """
         self._busy = busy
         sql_index = self.tabs.indexOf(self.sql_tab)
         for index in range(self.tabs.count()):
             if index != sql_index:
-                self.tabs.setTabEnabled(index, not busy)
+                self.tabs.setTabEnabled(index, not (busy and lock_tabs))
         self.edit_cell_dock.widget().setEnabled(not busy)
         self.setAcceptDrops(not busy)
         if busy:
-            self.statusBar().showMessage(t("status.query_running"))
+            self.statusBar().showMessage(message or t("status.query_running"))
         else:
             self.statusBar().clearMessage()
             if self._schema_pending:
@@ -197,6 +203,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
             lambda value, editable, p=pane: self._on_pane_cell(p, value, editable))
         pane.cell_cleared.connect(lambda p=pane: self._on_pane_cleared(p))
         pane.fake_data_requested.connect(self.generate_test_data)
+        pane.rows_replaced.connect(self.reload_browse_panes)
         pane.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         pane.model.modelReset.connect(
             lambda p=pane: p is self.browse_tab and self.plot_dock.source_changed("browse"))

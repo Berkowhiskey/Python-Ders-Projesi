@@ -31,6 +31,8 @@ def dynamic_keys() -> set[str]:
     from app.core import fake_data
 
     keys |= {f"fake.kind.{getattr(fake_data, n)}" for n in dir(fake_data) if n.startswith("K_")}
+    keys |= {f"err.{e}" for e in ("empty_name", "empty_select", "one_select", "empty_body",
+                                  "body_statements")}
     for section, shortcut, description in SHORTCUTS:
         keys |= {section, description}
         if shortcut.startswith("keys."):

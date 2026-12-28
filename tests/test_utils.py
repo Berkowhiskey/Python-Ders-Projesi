@@ -98,3 +98,14 @@ def test_app_data_dir(monkeypatch, tmp_path):
     assert utils.app_data_dir().name == ".pydbbrowser"
     monkeypatch.setenv("PYDB_DATA_DIR", str(tmp_path))
     assert utils.app_data_dir() == tmp_path
+
+
+def test_split_line_numbers_and_speed_of_large_scripts():
+    import time
+
+    script = "-- header\n\n" + "INSERT INTO t\nVALUES ('a;b');\n" * 50_000
+    start = time.perf_counter()
+    statements = split_sql_statements(script)
+    assert time.perf_counter() - start < 10  # used to grow with the square of the length
+    assert len(statements) == 50_000
+    assert [s.line for s in statements[:3]] == [3, 5, 7] and statements[-1].line == 100_001

@@ -13,14 +13,18 @@ from pathlib import Path
 from typing import Any
 
 from app.core.utils import (
+    fold_text,
     is_ddl_statement,
     is_transaction_statement,
     is_write_statement,
     statement_keyword,
+    turkish_sort_key,
 )
 
 SOURCE_APP = "app"
 SOURCE_USER = "user"
+FOLD_FUNCTION = "pydb_fold"  # SQL functions registered on every connection
+SORT_FUNCTION = "pydb_sort_key"
 
 
 class NoDatabaseError(RuntimeError):
@@ -35,6 +39,18 @@ class LogEntry:
     source: str  # SOURCE_APP or SOURCE_USER
     timestamp: datetime = field(default_factory=datetime.now)
     error: str | None = None
+
+
+def _sql_fold(value: Any) -> Any:
+    """SQL function: case-folded text, Turkish letters included (other types unchanged)."""
+    if isinstance(value, str):
+        return fold_text(value)
+    return None if isinstance(value, bytes) else value
+
+
+def _sql_sort_key(value: Any) -> Any:
+    """SQL function: key ordering text by the Turkish alphabet (other types unchanged)."""
+    return turkish_sort_key(value) if isinstance(value, str) else value
 
 
 LogListener = Callable[[LogEntry], None]
@@ -107,11 +123,14 @@ class DatabaseManager:
         return self._conn
 
     def open(self, path: str | Path, create: bool = False) -> None:
-        """Open an existing database file (or create one if ``create`` is True)."""
+        """Open an existing database file (or create one if ``create`` is True).
+
+        The new file is checked first: if it cannot be opened, the current database
+        stays open.
+        """
         target = Path(path)
         if not create and str(path) != ":memory:" and not target.exists():
             raise FileNotFoundError(f"Database file not found: {target}")
-        self.close()
         conn = sqlite3.connect(
             str(path), isolation_level=None, check_same_thread=False
         )
@@ -121,6 +140,9 @@ class DatabaseManager:
         except sqlite3.DatabaseError:
             conn.close()
             raise
+        conn.create_function(FOLD_FUNCTION, 1, _sql_fold, deterministic=True)
+        conn.create_function(SORT_FUNCTION, 1, _sql_sort_key, deterministic=True)
+        self.close()
         with self._lock:
             self._conn = conn
             self._path = None if str(path) == ":memory:" else target.resolve()
@@ -186,10 +208,12 @@ class DatabaseManager:
     def savepoint(self) -> Iterator[None]:
         """Group several statements so they succeed or fail together.
 
-        The outer transaction is started first, so Revert still undoes everything.
+        The outer transaction is started first, so Revert still undoes everything. If it
+        did not exist before, a failure ends it again: nothing is left to write or revert.
         """
         name = f"pydb_sp_{next(self._savepoint_ids)}"
         with self._lock:
+            started_here = not self.in_transaction
             self.begin()
             self.execute(f"SAVEPOINT {name}")
             try:
@@ -198,6 +222,8 @@ class DatabaseManager:
                 with contextlib.suppress(sqlite3.Error):
                     self.execute(f"ROLLBACK TO {name}")
                     self.execute(f"RELEASE {name}")
+                    if started_here:
+                        self.execute("ROLLBACK")
                 self._notify(self._schema_listeners)
                 raise
             else:
@@ -271,15 +297,20 @@ class DatabaseManager:
     def iter_rows(
         self, sql: str, params: Sequence[Any] = (), batch_size: int = 1000
     ) -> Iterator[tuple]:
-        """Stream query rows in batches using LIMIT/OFFSET (never all in memory)."""
-        offset = 0
-        while True:
-            batch = self.fetchall(f"SELECT * FROM ({sql}\n) LIMIT ? OFFSET ?",
-                                  (*params, batch_size, offset))
-            yield from batch
-            if len(batch) < batch_size:
-                return
-            offset += batch_size
+        """Stream query rows in batches from one cursor (never all in memory).
+
+        LIMIT/OFFSET would make SQLite skip all previous rows again for every batch.
+        """
+        cursor = self.execute(sql, params)
+        try:
+            while True:
+                with self._lock:
+                    batch = cursor.fetchmany(batch_size)
+                if not batch:
+                    return
+                yield from batch
+        finally:
+            cursor.close()  # an unfinished read would keep the table locked
 
     def interrupt(self) -> None:
         """Abort a running query (safe to call from another thread)."""
