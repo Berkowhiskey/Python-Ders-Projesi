@@ -2,7 +2,7 @@
 
 Sunumda kanıt olarak kullanılır. Biten her özellik `[x]` ile işaretlenir; yanında nasıl deneneceği (menü yolu / kısayol) yazılır.
 
-**Doğrulama:** İşaretli her madde otomatik testlerle desteklenir: 215 test (core + offscreen GUI). `tests/test_features_audit.py` bu dosyadaki ayrıntıları tek tek dener: sürükle-bırak, kısayollar, Hücre Düzenle modları, CSV/dump seçenekleri, komut satırı… Ayrıca `python main.py --smoke-test` her özelliği kısaca çalıştırır. Son denetim: 24.12.2026.
+**Doğrulama:** İşaretli her madde otomatik testlerle desteklenir: 262 test (core + offscreen GUI). `tests/test_features_audit.py` bu dosyadaki ayrıntıları tek tek dener: sürükle-bırak, kısayollar, Hücre Düzenle modları, CSV/dump seçenekleri, komut satırı… Ayrıca `python main.py --smoke-test` her özelliği kısaca çalıştırır. Son denetim: 28.12.2026.
 
 Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py sample_data/demo.db`
 
@@ -35,7 +35,7 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - *Veriyi Gözat* sekmesi: tablo seçici; 1000'lik parçalarla **lazy loading** (`siparis_detaylari` tablosunda kaydırarak görülebilir)
   - Hücreye çift tıklayıp düzenleme; NULL gri-italik; BLOB `Görüntü (n bayt)` + küçük resim
   - **Yeni kayıt** / **Kaydı sil** butonları; başlığa tıklayarak sıralama (SQL `ORDER BY`)
-  - **Sütun başına filtre satırı**: `abc` (içerir), `=abc`, `>10`, `<=5`, `<>3`, `10~20` (arasında), `NULL`, `NOT NULL` (SQL `WHERE`)
+  - **Sütun başına filtre satırı** (Türkçe harflerde büyük/küçük duyarsız, `%` joker): `abc` (içerir), `=abc`, `>10`, `<=5`, `<>3`, `10~20` (arasında), `NULL`, `NOT NULL` (SQL `WHERE`)
   - Satır sayısı panelde ve durum çubuğunda; görünümler (view) salt okunur; `Ctrl+C` seçili hücreleri kopyalar; `F5` yeniler
 - [x] **F09** Execute SQL sekmesi
   - *SQL Çalıştır* sekmesi: sözdizimi renklendirme + satır numarası + geçerli satır vurgusu

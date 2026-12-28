@@ -37,6 +37,12 @@ Bilgisayar Mühendisliği 4. sınıf Python dersi dönem projesi.
   - Bul/Değiştir ve SQL biçimlendirme
   - veritabanı istatistikleri
   - **TR/EN** arayüz
+- **Sonradan eklenenler:**
+  - Shift+tık ile **birden çok sütuna göre sıralama** (Türk alfabesine göre)
+  - **görünüm ve tetikleyici** oluşturma pencereleri
+  - **tek tuşla yedek** (`Ctrl+B`)
+  - içe/dışa aktarmada **ilerleme çubuğu ve iptal**
+  - Veriyi Gözat'ta **bul ve değiştir** (`Ctrl+F` / `Ctrl+H`)
 - **Cila:**
   - **koşullu biçimlendirme**
   - **Tercihler** diyaloğu
@@ -141,7 +147,7 @@ Bir `.db` dosyasını pencereye sürüklemek onu açar. `.sql` dosyası SQL sekm
 ## Testler ve doğrulama
 
 ```bash
-python -m pytest -q                         # core + offscreen GUI testleri (215 test)
+python -m pytest -q                         # core + offscreen GUI testleri (262 test)
 python -c "import app.ui.main_window"       # import kontrolü
 QT_QPA_PLATFORM=offscreen python main.py --smoke-test   # pencereyi kurar, özellikleri dener, exit 0
 ```
