@@ -1036,3 +1036,41 @@ def test_backup_action(window, tmp_path):
     window.db.rollback()
     window.close_database()
     assert not window.backup_action.isEnabled()
+
+
+def test_cancel_button_stops_an_import(window, qapp, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QProgressDialog
+
+    from app.core import schema
+    from app.ui import main_actions, progress
+
+    path = tmp_path / "büyük.csv"
+    path.write_text("a,b\n" + "1,x\n" * 60_000, encoding="utf-8")
+    monkeypatch.setattr(main_actions.ImportCsvDialog, "exec",
+                        lambda d: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(progress, "SHOW_AFTER_MS", 0)
+    monkeypatch.setattr(progress, "REFRESH_S", 0)
+    window.show()
+    seen = []
+    original = QProgressDialog.setValue
+
+    def set_value(dialog, value):
+        original(dialog, value)
+        seen.append(value)
+        assert window._busy and not window.import_csv_action.isEnabled()
+        if value > 600:
+            dialog.cancel()
+
+    monkeypatch.setattr(QProgressDialog, "setValue", set_value)
+    window.tabs.setCurrentWidget(window.pragmas_tab)
+    window.import_csv(str(path))
+    assert window.tabs.currentWidget() is window.pragmas_tab  # the user is not moved away
+    qapp.processEvents()
+    assert seen[-1] > 600 and "iptal" in window.statusBar().currentMessage()
+    assert "büyük" not in schema.list_tables(window.db) and window.errors == []
+    assert not window._busy and window.import_csv_action.isEnabled()
+    assert not window.windowTitle().endswith("*")
+    monkeypatch.setattr(QProgressDialog, "setValue", original)
+    window.import_csv(str(path))
+    assert window.browse_tab.current_table() == "büyük"
+    assert window.browse_tab.model.total_rows == 60_000

@@ -10,7 +10,9 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from app import APP_NAME
 from app.core import formats, schema
 from app.core.formats import FORMAT_SUFFIX, JsonImportError
+from app.core.progress import OperationCancelled
 from app.ui.i18n import t
+from app.ui.progress import run_with_progress
 
 
 class FormatActionsMixin:
@@ -40,7 +42,12 @@ class FormatActionsMixin:
         if not path:
             return
         try:
-            count = formats.export_table(self.db, table, path, fmt)
+            count = run_with_progress(
+                self, t("progress.export", name=Path(path).name),
+                lambda progress: formats.export_table(self.db, table, path, fmt, progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.export_cancelled"), 6000)
+            return
         except (OSError, sqlite3.Error) as exc:
             self.show_error(exc, t("msg.export_failed"))
             return
@@ -79,7 +86,12 @@ class FormatActionsMixin:
             if answer != QMessageBox.StandardButton.Yes:
                 return
         try:
-            count = formats.import_json(self.db, path, table)
+            count = run_with_progress(
+                self, t("progress.import", name=Path(path).name),
+                lambda progress: formats.import_json(self.db, path, table, progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.import_cancelled"), 6000)
+            return
         except JsonImportError as exc:
             self.show_error(exc, t("json.invalid"))
             return

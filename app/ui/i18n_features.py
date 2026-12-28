@@ -316,6 +316,14 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "status.backup_pending": (
         "Yedek alındı: {name} ({size}). Yazılmamış değişiklikler yedeğe dahil değil.",
         "Backup created: {name} ({size}). Unwritten changes are not included."),
+    # F36 progress of imports and exports
+    "progress.cancel": ("İptal", "Cancel"),
+    "progress.import": ("İçe aktarılıyor: {name}", "Importing: {name}"),
+    "progress.export": ("Dışa aktarılıyor: {name}", "Exporting: {name}"),
+    "status.import_cancelled": ("İçe aktarma iptal edildi, veritabanı değişmedi.",
+                                "Import cancelled, the database was not changed."),
+    "status.export_cancelled": ("Dışa aktarma iptal edildi, dosya yazılmadı.",
+                                "Export cancelled, no file was written."),
     # F31 browse panes
     "browse.new_pane": ("Yeni panel", "New pane"),
     "browse.new_pane_tip": ("Başka bir tabloyu yan yana göster (Ctrl+Shift+B, en fazla 4)",

@@ -11,6 +11,7 @@ from typing import Any
 
 from app.core import schema
 from app.core.database import DatabaseManager
+from app.core.progress import ProgressCallback, replace_when_done, track
 from app.core.utils import quote_identifier, sql_literal
 
 FORMAT_JSON, FORMAT_MARKDOWN, FORMAT_HTML = "json", "markdown", "html"
@@ -131,7 +132,8 @@ def write_format(path: str | Path, fmt: str, columns: Sequence[str],
             counted += 1
             yield row
 
-    with Path(path).open("w", encoding="utf-8", newline="\n") as handle:
+    with replace_when_done(path) as partial, \
+            partial.open("w", encoding="utf-8", newline="\n") as handle:
         if fmt == FORMAT_JSON:
             for chunk in json_chunks(columns, counting()):
                 handle.write(chunk)
@@ -146,10 +148,12 @@ def write_format(path: str | Path, fmt: str, columns: Sequence[str],
     return counted
 
 
-def export_table(db: DatabaseManager, table: str, path: str | Path, fmt: str) -> int:
+def export_table(db: DatabaseManager, table: str, path: str | Path, fmt: str,
+                 progress: ProgressCallback | None = None) -> int:
     """Export a whole table or view (streamed in batches)."""
     columns = schema.get_column_names(db, table)
-    rows = db.iter_rows(f"SELECT * FROM {quote_identifier(table)}")
+    total = schema.row_count(db, table) if progress else 0
+    rows = track(db.iter_rows(f"SELECT * FROM {quote_identifier(table)}"), total, progress)
     return write_format(path, fmt, columns, rows, title=table)
 
 
@@ -195,7 +199,8 @@ def infer_json_types(rows: Sequence[Sequence[Any]], width: int) -> list[str]:
     return kinds
 
 
-def import_json(db: DatabaseManager, path: str | Path, table: str) -> int:
+def import_json(db: DatabaseManager, path: str | Path, table: str,
+                progress: ProgressCallback | None = None) -> int:
     """Import JSON records into ``table`` (created if missing); returns inserted rows.
 
     For an existing table only the keys that match its columns are inserted.
@@ -223,5 +228,5 @@ def import_json(db: DatabaseManager, path: str | Path, table: str) -> int:
         marks = ", ".join("?" for _ in keep)
         return db.executemany(
             f"INSERT INTO {quote_identifier(table)} ({names}) VALUES ({marks})",
-            ([row[i] for i in keep] for row in rows),
+            ([row[i] for i in keep] for row in track(rows, len(rows), progress)),
         )

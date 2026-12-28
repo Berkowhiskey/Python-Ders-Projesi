@@ -148,3 +148,6 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [x] **F35** Tek tuşla yedek
   - *Dosya > Yedek Al* (`Ctrl+B`) veya araç çubuğu: veritabanının tarihli kopyası aynı klasöre yazılır (`demo_yedek_20261228_120000.db`), var olan dosyanın üzerine yazılmaz
   - SQLite'ın yedekleme arayüzü kullanılır; yazılmamış değişiklikler yedeğe girmez ve durum çubuğunda bu belirtilir
+- [x] **F36** İçe / dışa aktarmada ilerleme çubuğu ve iptal
+  - 0,4 saniyeden uzun süren CSV, JSON, SQL, Markdown ve HTML aktarmalarında yüzde çubuğu ve **İptal** düğmesi çıkar, pencere donmaz
+  - İptal edilen içe aktarma tamamen geri alınır (önceden bekleyen değişiklikler korunur); iptal edilen dışa aktarma yarım dosya bırakmaz ve üzerine yazılacak eski dosyaya dokunmaz

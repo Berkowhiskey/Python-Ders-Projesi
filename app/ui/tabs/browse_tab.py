@@ -50,6 +50,7 @@ class BrowseTab(QWidget):
                  closable: bool = False) -> None:
         super().__init__(parent)
         self._db = db
+        self._refreshing = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(2, 2, 2, 2)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -114,6 +115,13 @@ class BrowseTab(QWidget):
 
     def refresh_tables(self) -> None:
         """Reload the table list after a schema change; keep the current table if it exists."""
+        self._refreshing = True  # do not replace messages such as "Table created"
+        try:
+            self._refresh_tables()
+        finally:
+            self._refreshing = False
+
+    def _refresh_tables(self) -> None:
         current = self.table_combo.currentText()
         self.table_combo.blockSignals(True)
         self.table_combo.clear()
@@ -265,7 +273,7 @@ class BrowseTab(QWidget):
 
     def _on_total_changed(self, total: int) -> None:
         self.count_label.setText(t("browse.rows", n=total) if self.model.table else "")
-        if self.model.table:
+        if self.model.table and not self._refreshing:
             self.status_message.emit(t("browse.rows", n=total))
 
     def _on_model_error(self, message: str) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import re
 import sqlite3
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +13,7 @@ from typing import Any
 
 from app.core import schema
 from app.core.database import DatabaseManager
+from app.core.progress import ProgressCallback, replace_when_done, track
 from app.core.utils import (
     is_transaction_statement,
     quote_identifier,
@@ -27,8 +28,6 @@ _REAL = re.compile(r"[+-]?(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?")
 _IDENTIFIER_LIKE = re.compile(r"\+\d.*|-?0\d.*")
 _MAX_INT = 2**63 - 1
 BATCH_SIZE = 1000
-
-ProgressCallback = Callable[[int], None]
 
 
 @dataclass
@@ -127,13 +126,21 @@ def infer_column_types(rows: Iterable[Sequence[str]], width: int) -> list[str]:
     return [k if s else "TEXT" for k, s in zip(kinds, seen, strict=True)]
 
 
-def _infer_file_types(path: str | Path, options: CsvOptions, width: int) -> list[str]:
-    """Column types from every row: a leading zero may first appear late in the file."""
+def _data_rows(path: str | Path, options: CsvOptions, progress: ProgressCallback | None,
+               pass_no: int = 0, passes: int = 1) -> Iterator[list[str]]:
+    """Rows after the header; the progress is the share of the file's bytes read so far.
+
+    A file that is read ``passes`` times reports one continuous progress.
+    """
+    size = Path(path).stat().st_size
     with open(path, newline="", encoding=options.encoding) as handle:
         reader = _reader(handle, options)
         if options.has_header:
             next(reader, None)
-        return infer_column_types(reader, width)
+        for number, row in enumerate(reader):
+            if progress and number % BATCH_SIZE == 0:
+                progress(pass_no * size + handle.buffer.tell(), passes * size)
+            yield row
 
 
 def import_csv(
@@ -151,12 +158,15 @@ def import_csv(
     Runs inside a savepoint of the pending transaction (Revert undoes the import).
     """
     names, _sample = read_csv_preview(path, options, limit=500)
+    # Types come from every row (a leading zero may first appear late), so read twice.
+    passes = 2 if create_table and not column_types else 1
     if not names:
         return 0
     if column_names:
         names = list(column_names)
     if create_table:
-        types = list(column_types or _infer_file_types(path, options, len(names)))
+        types = list(column_types or infer_column_types(
+            _data_rows(path, options, progress, 0, passes), len(names)))
         cols = ", ".join(f"{quote_identifier(n)} {t}" for n, t in zip(names, types, strict=True))
         target_cols = names
     else:
@@ -181,24 +191,16 @@ def import_csv(
     with db.savepoint():
         if create_table:
             db.execute(f"CREATE TABLE {quote_identifier(table)} ({cols})")
-        with open(path, newline="", encoding=options.encoding) as handle:
-            reader = _reader(handle, options)
-            if options.has_header:
-                next(reader, None)
-            batch: list[list[Any]] = []
-            for row in reader:
-                if not row:
-                    continue
-                batch.append(convert(row))
-                if len(batch) >= BATCH_SIZE:
-                    total += db.executemany(insert, batch)
-                    batch = []
-                    if progress:
-                        progress(total)
-            if batch:
+        batch: list[list[Any]] = []
+        for row in _data_rows(path, options, progress, passes - 1, passes):
+            if not row:
+                continue
+            batch.append(convert(row))
+            if len(batch) >= BATCH_SIZE:
                 total += db.executemany(insert, batch)
-    if progress:
-        progress(total)
+                batch = []
+        if batch:
+            total += db.executemany(insert, batch)
     return total
 
 
@@ -221,7 +223,8 @@ def write_csv(
     """Write rows to a CSV file; returns the number of data rows written."""
     count = 0
     quoting = csv.QUOTE_MINIMAL if options.quotechar else csv.QUOTE_NONE
-    with open(path, "w", newline="", encoding=options.encoding) as handle:
+    with replace_when_done(path) as partial, \
+            open(partial, "w", newline="", encoding=options.encoding) as handle:
         writer = csv.writer(
             handle,
             delimiter=options.delimiter or ",",
@@ -239,12 +242,14 @@ def write_csv(
 
 
 def export_table_csv(
-    db: DatabaseManager, table: str, path: str | Path, options: CsvOptions
+    db: DatabaseManager, table: str, path: str | Path, options: CsvOptions,
+    newline: str = "\r\n", progress: ProgressCallback | None = None,
 ) -> int:
     """Export a whole table or view to CSV (streamed in batches)."""
     columns = schema.get_column_names(db, table)
-    rows = db.iter_rows(f"SELECT * FROM {quote_identifier(table)}")
-    return write_csv(path, columns, rows, options)
+    total = schema.row_count(db, table) if progress else 0
+    rows = track(db.iter_rows(f"SELECT * FROM {quote_identifier(table)}"), total, progress)
+    return write_csv(path, columns, rows, options, newline)
 
 
 # ---------------------------------------------------------------------- SQL dump
@@ -266,6 +271,7 @@ def export_sql_dump(
     include_data: bool = True,
     include_schema: bool = True,
     include_other_objects: bool = True,
+    progress: ProgressCallback | None = None,
 ) -> int:
     """Write an SQL dump; returns the number of INSERT statements written.
 
@@ -278,7 +284,10 @@ def export_sql_dump(
     selected = [o for o in all_tables if tables is None or o.name in tables]
     selected_names = {o.name for o in selected}
     inserts = 0
-    with open(path, "w", encoding="utf-8", newline="\n") as out:
+    total = sum(schema.row_count(db, name) for name in selected_names) \
+        if progress and include_data else 0
+    with replace_when_done(path) as partial, \
+            open(partial, "w", encoding="utf-8", newline="\n") as out:
         out.write(f"-- PyDB Browser SQL dump, {datetime.now():%Y-%m-%d %H:%M:%S}\n")
         out.write("BEGIN TRANSACTION;\n")
         for obj in selected:
@@ -290,7 +299,8 @@ def export_sql_dump(
                 if _is_fts(obj.sql):  # other tables may refer to FTS rows by rowid
                     col_list = "rowid, " + col_list
                 head = f"INSERT INTO {quote_identifier(obj.name)} ({col_list}) VALUES ("
-                for row in db.iter_rows(f"SELECT {col_list} FROM {quote_identifier(obj.name)}"):
+                rows = db.iter_rows(f"SELECT {col_list} FROM {quote_identifier(obj.name)}")
+                for row in track(rows, total, progress, done=inserts):
                     out.write(head + ",".join(sql_literal(v) for v in row) + ");\n")
                     inserts += 1
         if include_schema and include_other_objects:
@@ -317,10 +327,10 @@ def import_sql_dump(
     the dump (BEGIN/COMMIT/...) are skipped so the import stays revertible.
     Raises :class:`DumpImportError` (after undoing the whole import) on failure.
     """
-    text = Path(path).read_text(encoding=encoding)
+    statements = split_sql_statements(Path(path).read_text(encoding=encoding))
     executed = 0
     with db.savepoint():
-        for index, stmt in enumerate(split_sql_statements(text)):
+        for index, stmt in enumerate(track(statements, len(statements), progress)):
             if is_transaction_statement(stmt.sql):
                 continue
             try:
@@ -328,6 +338,4 @@ def import_sql_dump(
             except sqlite3.Error as exc:
                 raise DumpImportError(str(exc), index, stmt.line, stmt.sql) from exc
             executed += 1
-            if progress and executed % 500 == 0:
-                progress(executed)
     return executed

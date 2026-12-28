@@ -208,10 +208,12 @@ class DatabaseManager:
     def savepoint(self) -> Iterator[None]:
         """Group several statements so they succeed or fail together.
 
-        The outer transaction is started first, so Revert still undoes everything.
+        The outer transaction is started first, so Revert still undoes everything. If it
+        did not exist before, a failure ends it again: nothing is left to write or revert.
         """
         name = f"pydb_sp_{next(self._savepoint_ids)}"
         with self._lock:
+            started_here = not self.in_transaction
             self.begin()
             self.execute(f"SAVEPOINT {name}")
             try:
@@ -220,6 +222,8 @@ class DatabaseManager:
                 with contextlib.suppress(sqlite3.Error):
                     self.execute(f"ROLLBACK TO {name}")
                     self.execute(f"RELEASE {name}")
+                    if started_here:
+                        self.execute("ROLLBACK")
                 self._notify(self._schema_listeners)
                 raise
             else:

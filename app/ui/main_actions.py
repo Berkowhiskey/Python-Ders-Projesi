@@ -12,8 +12,9 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 from app import APP_NAME
 from app.core import import_export, pragmas, schema, table_ops, view_ops
 from app.core.backup import backup_database
+from app.core.progress import OperationCancelled
 from app.core.table_ops import ForeignKeysEnabledError
-from app.core.utils import human_size, quote_identifier
+from app.core.utils import human_size
 from app.ui.dialogs.create_index import CreateIndexDialog
 from app.ui.dialogs.create_table import CreateTableDialog
 from app.ui.dialogs.create_view import CreateTriggerDialog, CreateViewDialog
@@ -21,6 +22,7 @@ from app.ui.dialogs.export import ExportCsvDialog, ExportSqlDialog
 from app.ui.dialogs.import_csv import ImportCsvDialog
 from app.ui.dialogs.results import ResultsDialog
 from app.ui.i18n import t
+from app.ui.progress import run_with_progress
 
 if TYPE_CHECKING:
     from app.core.database import DatabaseManager
@@ -218,10 +220,14 @@ class DatabaseActionsMixin:
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            with _WaitCursor():
-                count = import_export.import_csv(self.db, path, dialog.table_name(),
-                                                 dialog.options(),
-                                                 create_table=dialog.create_new())
+            count = run_with_progress(
+                self, t("progress.import", name=Path(path).name),
+                lambda progress: import_export.import_csv(
+                    self.db, path, dialog.table_name(), dialog.options(),
+                    create_table=dialog.create_new(), progress=progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.import_cancelled"), 6000)
+            return
         except (sqlite3.Error, OSError, ValueError, UnicodeDecodeError) as exc:
             self.show_error(exc, t("msg.import_failed"))
             return
@@ -252,8 +258,12 @@ class DatabaseActionsMixin:
                 QMessageBox.StandardButton.Yes:
             return
         try:
-            with _WaitCursor():
-                count = import_export.import_sql_dump(self.db, path)
+            count = run_with_progress(
+                self, t("progress.import", name=Path(path).name),
+                lambda progress: import_export.import_sql_dump(self.db, path, progress=progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.import_cancelled"), 6000)
+            return
         except import_export.DumpImportError as exc:
             self.show_error(exc, t("msg.dump_failed", line=exc.line, sql=exc.sql[:200]))
             return
@@ -278,11 +288,14 @@ class DatabaseActionsMixin:
         if not path:
             return
         try:
-            with _WaitCursor():
-                columns = schema.get_column_names(self.db, dialog.table())
-                rows = self.db.iter_rows(f"SELECT * FROM {quote_identifier(dialog.table())}")
-                count = import_export.write_csv(path, columns, rows, dialog.options(),
-                                                dialog.newline_value())
+            count = run_with_progress(
+                self, t("progress.export", name=Path(path).name),
+                lambda progress: import_export.export_table_csv(
+                    self.db, dialog.table(), path, dialog.options(), dialog.newline_value(),
+                    progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.export_cancelled"), 6000)
+            return
         except (sqlite3.Error, OSError, LookupError, UnicodeEncodeError) as exc:
             self.show_error(exc, t("msg.export_failed"))
             return
@@ -318,12 +331,15 @@ class DatabaseActionsMixin:
         if not path:
             return
         try:
-            with _WaitCursor():
-                count = import_export.export_sql_dump(
+            count = run_with_progress(
+                self, t("progress.export", name=Path(path).name),
+                lambda progress: import_export.export_sql_dump(
                     self.db, path, tables=dialog.selected_tables(),
                     include_data=dialog.include_data(), include_schema=dialog.include_schema(),
-                    include_other_objects=dialog.include_other_objects(),
-                )
+                    include_other_objects=dialog.include_other_objects(), progress=progress))
+        except OperationCancelled:
+            self.statusBar().showMessage(t("status.export_cancelled"), 6000)
+            return
         except (sqlite3.Error, OSError) as exc:
             self.show_error(exc, t("msg.export_failed"))
             return

@@ -101,6 +101,15 @@ def test_savepoint_rolls_back_only_inner(people_db):
     assert people_db.fetchone("SELECT age FROM people WHERE id = 1") == (99,)
 
 
+def test_failed_savepoint_leaves_no_empty_transaction(people_db):
+    with pytest.raises(sqlite3.Error):
+        with people_db.savepoint():
+            people_db.execute("DELETE FROM people")
+            people_db.execute("INSERT INTO nope VALUES (1)")
+    assert not people_db.in_transaction
+    assert people_db.fetchone("SELECT COUNT(*) FROM people") == (4,)
+
+
 def test_executemany_and_fetch_helpers(db):
     db.execute("CREATE TABLE t (a, b)")
     assert db.executemany("INSERT INTO t VALUES (?, ?)", [(1, "x"), (2, "y")]) == 2
