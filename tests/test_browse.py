@@ -133,6 +133,22 @@ def test_update_insert_delete_rows(people_db):
     assert people_db.fetchone("SELECT COUNT(*) FROM people") == (4,)
 
 
+def test_column_named_rowid_does_not_hide_the_row_identity(db):
+    db.execute("CREATE TABLE r (RowId TEXT, v TEXT)")
+    db.executemany("INSERT INTO r VALUES (?, ?)", [("a", "1"), ("a", "2"), ("a", "3")])
+    q = browse.make_browse_query(db, "r")
+    assert q.with_rowid and q.rowid_name == "_rowid_"
+    q.sort = [("v", "ASC")]
+    rows = browse.fetch_page(db, q, 0, 10)[1]
+    assert [r[0] for r in rows] == [1, 2, 3]
+    assert browse.update_cell(db, "r", {"_rowid_": 2}, "v", "new", q.rowid_name) == 1
+    assert browse.fetch_row(db, "r", {"_rowid_": 2}, rowid_name=q.rowid_name) == (2, "a", "new")
+    assert browse.delete_rows(db, "r", [{"_rowid_": 1}], q.rowid_name) == 1
+    assert db.fetchall("SELECT v FROM r") == [("new",), ("3",)]
+    db.execute("CREATE TABLE x (rowid, _rowid_, oid)")
+    assert not browse.make_browse_query(db, "x").with_rowid
+
+
 def test_without_rowid_editing(db):
     db.execute("CREATE TABLE w (a TEXT, b INTEGER, v TEXT, PRIMARY KEY (a, b)) WITHOUT ROWID")
     db.execute("INSERT INTO w VALUES ('x', 1, 'old')")

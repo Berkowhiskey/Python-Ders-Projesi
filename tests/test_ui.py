@@ -903,3 +903,16 @@ def test_closing_warns_about_sql_that_was_never_saved(window, qapp):
     assert not window.close()
     assert "önemli sorgu" in editor.toPlainText() and window.db.is_open
     window.answers["question"] = QMessageBox.StandardButton.Yes
+
+
+def test_grid_edits_one_row_of_a_table_with_a_rowid_column(window):
+    window.db.execute("CREATE TABLE r (rowid TEXT, v TEXT)")
+    window.db.executemany("INSERT INTO r VALUES (?, ?)", [("a", "1"), ("a", "2")])
+    window.browse_table("r")
+    model = window.browse_tab.model
+    assert model.setData(model.index(0, 1), "x")
+    assert window.db.fetchall("SELECT v FROM r") == [("x",), ("2",)]
+    assert model.delete_rows([0]) == 1 and model.total_rows == 1
+    window.db.execute("CREATE TABLE hidden (rowid, _rowid_, oid)")
+    window.browse_table("hidden")
+    assert not window.browse_tab.model.editable

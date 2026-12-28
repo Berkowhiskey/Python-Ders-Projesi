@@ -87,6 +87,7 @@ class BrowseQuery:
     sort: list[tuple[str, str]] = field(default_factory=list)  # (column, 'ASC'|'DESC')
     key_columns: list[str] = field(default_factory=list)  # [] -> rowid, else PK columns
     with_rowid: bool = True  # False for views / WITHOUT ROWID tables
+    rowid_name: str = "rowid"  # another name if a user column is called "rowid"
     text_columns: set[str] = field(default_factory=set)  # sorted by the Turkish alphabet
 
 
@@ -107,7 +108,7 @@ def build_select(query: BrowseQuery) -> tuple[str, str, list[Any]]:
     """Return ``(select_sql, count_sql, params)``; append ``LIMIT ? OFFSET ?`` to page."""
     table = quote_identifier(query.table)
     where, params = build_where(query.filters)
-    columns = f"rowid AS {ROWID_ALIAS}, *" if query.with_rowid else "*"
+    columns = f"{query.rowid_name} AS {ROWID_ALIAS}, *" if query.with_rowid else "*"
     select = f"SELECT {columns} FROM {table}{where}"
     if query.sort:
         select += " ORDER BY " + ", ".join(_order_terms(query))
@@ -125,7 +126,7 @@ def _order_terms(query: BrowseQuery) -> list[str]:
             terms.append(f"{SORT_FUNCTION}({name}) {direction}")
         terms.append(f"{name} {direction}")
     if query.with_rowid:
-        terms.append(f"rowid {direction}")
+        terms.append(f"{query.rowid_name} {direction}")
     else:
         terms.extend(f"{quote_identifier(c)} {direction}" for c in query.key_columns)
     return terms
@@ -146,7 +147,10 @@ def make_browse_query(db: DatabaseManager, table: str) -> BrowseQuery:
         return BrowseQuery(table=table, with_rowid=False,
                            key_columns=schema.get_primary_key(db, table),
                            text_columns=text_columns)
-    return BrowseQuery(table=table, with_rowid=True, text_columns=text_columns)
+    rowid = schema.rowid_name(db, table)
+    if rowid is None:  # every rowid name is hidden by a column: rows cannot be identified
+        return BrowseQuery(table=table, with_rowid=False, text_columns=text_columns)
+    return BrowseQuery(table=table, rowid_name=rowid, text_columns=text_columns)
 
 
 def fetch_page(
@@ -164,12 +168,12 @@ def count_rows(db: DatabaseManager, query: BrowseQuery) -> int:
     return int(row[0]) if row else 0
 
 
-def _where_key(key: dict[str, Any]) -> tuple[str, list[Any]]:
+def _where_key(key: dict[str, Any], rowid_name: str = "rowid") -> tuple[str, list[Any]]:
     if not key:
         raise ValueError("Empty row key")
     parts, params = [], []
     for column, value in key.items():
-        name = "rowid" if column == ROWID_ALIAS else quote_identifier(column)
+        name = rowid_name if column == ROWID_ALIAS else quote_identifier(column)
         if value is None:
             parts.append(f"{name} IS NULL")
         else:
@@ -179,10 +183,11 @@ def _where_key(key: dict[str, Any]) -> tuple[str, list[Any]]:
 
 
 def update_cell(
-    db: DatabaseManager, table: str, key: dict[str, Any], column: str, value: Any
+    db: DatabaseManager, table: str, key: dict[str, Any], column: str, value: Any,
+    rowid_name: str = "rowid",
 ) -> int:
     """Set one cell. ``key`` is ``{'_rowid_': n}`` or the primary key values."""
-    where, params = _where_key(key)
+    where, params = _where_key(key, rowid_name)
     cursor = db.execute(
         f"UPDATE {quote_identifier(table)} SET {quote_identifier(column)} = ? WHERE {where}",
         (value, *params),
@@ -191,11 +196,12 @@ def update_cell(
 
 
 def fetch_row(
-    db: DatabaseManager, table: str, key: dict[str, Any], with_rowid: bool = True
+    db: DatabaseManager, table: str, key: dict[str, Any], with_rowid: bool = True,
+    rowid_name: str = "rowid",
 ) -> tuple | None:
     """Re-read one row (same column layout as :func:`fetch_page`)."""
-    where, params = _where_key(key)
-    columns = f"rowid AS {ROWID_ALIAS}, *" if with_rowid else "*"
+    where, params = _where_key(key, rowid_name)
+    columns = f"{rowid_name} AS {ROWID_ALIAS}, *" if with_rowid else "*"
     return db.fetchone(f"SELECT {columns} FROM {quote_identifier(table)} WHERE {where}", params)
 
 
@@ -229,12 +235,13 @@ def insert_row(db: DatabaseManager, table: str) -> int | None:
     return cursor.lastrowid
 
 
-def delete_rows(db: DatabaseManager, table: str, keys: Sequence[dict[str, Any]]) -> int:
+def delete_rows(db: DatabaseManager, table: str, keys: Sequence[dict[str, Any]],
+                rowid_name: str = "rowid") -> int:
     """Delete rows identified by their keys; returns the number of deleted rows."""
     deleted = 0
     with db.savepoint():
         for key in keys:
-            where, params = _where_key(key)
+            where, params = _where_key(key, rowid_name)
             deleted += db.execute(
                 f"DELETE FROM {quote_identifier(table)} WHERE {where}", params
             ).rowcount

@@ -159,6 +159,18 @@ def is_without_rowid(db: DatabaseManager, table: str) -> bool:
                           re.IGNORECASE))
 
 
+def rowid_name(db: DatabaseManager, table: str) -> str | None:
+    """A name that really means the rowid of ``table``.
+
+    A user column called "rowid" hides the built-in one, so the first of SQLite's three
+    names that is not a column is used (None if there is no usable name).
+    """
+    if is_without_rowid(db, table):
+        return None
+    taken = {name.lower() for name in get_column_names(db, table)}
+    return next((name for name in ("rowid", "_rowid_", "oid") if name not in taken), None)
+
+
 def has_autoincrement(db: DatabaseManager, table: str) -> bool:
     """True if the table's CREATE statement uses AUTOINCREMENT."""
     sql = strip_comments(get_create_sql(db, table) or "")

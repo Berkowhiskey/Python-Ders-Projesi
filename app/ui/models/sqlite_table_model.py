@@ -90,7 +90,8 @@ class SqliteTableModel(QAbstractTableModel):
             self._query = browse.make_browse_query(self._db, table)
             self._columns = schema.get_column_names(self._db, table)
             self._offset = 1 if self._query.with_rowid else 0
-            self.editable = schema.object_type(self._db, table) == "table"
+            self.editable = schema.object_type(self._db, table) == "table" and bool(
+                self._query.with_rowid or self._query.key_columns)
         self.reload()
 
     def set_filters(self, filters: dict[str, str]) -> None:
@@ -241,10 +242,12 @@ class SqliteTableModel(QAbstractTableModel):
             return False
         try:
             key = self.row_key(row)
-            browse.update_cell(self._db, self._query.table, key, self._columns[column], value)
+            browse.update_cell(self._db, self._query.table, key, self._columns[column], value,
+                               self._query.rowid_name)
             if not self._query.with_rowid and self._columns[column] in key:
                 key[self._columns[column]] = value
-            fresh = browse.fetch_row(self._db, self._query.table, key, self._query.with_rowid)
+            fresh = browse.fetch_row(self._db, self._query.table, key, self._query.with_rowid,
+                                     self._query.rowid_name)
         except sqlite3.Error as exc:
             self.error_occurred.emit(str(exc))
             return False
@@ -278,7 +281,8 @@ class SqliteTableModel(QAbstractTableModel):
             return 0
         try:
             keys = [self.row_key(r) for r in sorted(set(rows))]
-            deleted = browse.delete_rows(self._db, self._query.table, keys)
+            deleted = browse.delete_rows(self._db, self._query.table, keys,
+                                         self._query.rowid_name)
         except sqlite3.Error as exc:
             self.error_occurred.emit(str(exc))
             return 0
