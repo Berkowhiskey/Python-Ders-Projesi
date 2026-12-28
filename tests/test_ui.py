@@ -893,3 +893,13 @@ def test_multiple_browse_panes(window, qapp):
     assert area.panes() == [primary] and window.browse_tab is primary
     area.close_pane(primary)  # the primary pane cannot be closed
     assert area.panes() == [primary]
+
+
+def test_closing_warns_about_sql_that_was_never_saved(window, qapp):
+    editor = window.sql_tab.current_page().editor
+    assert not window.sql_tab.has_unsaved_pages()  # an empty page needs no warning
+    editor.insertPlainText("SELECT 'önemli sorgu';")
+    window.answers["question"] = QMessageBox.StandardButton.No
+    assert not window.close()
+    assert "önemli sorgu" in editor.toPlainText() and window.db.is_open
+    window.answers["question"] = QMessageBox.StandardButton.Yes

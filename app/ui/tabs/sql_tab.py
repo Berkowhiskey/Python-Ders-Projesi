@@ -189,8 +189,8 @@ class SqlTab(QWidget):
             page.editor.set_schema(columns, views)
 
     def has_unsaved_pages(self) -> bool:
-        """True if any page with a file has unsaved modifications."""
-        return any(p.is_modified() and p.path is not None for p in self.pages())
+        """True if any page has unsaved text, whether or not it was ever saved to a file."""
+        return any(p.is_modified() for p in self.pages())
 
     # ------------------------------------------------------------------ files
     def open_file(self, path: str | Path) -> None:
