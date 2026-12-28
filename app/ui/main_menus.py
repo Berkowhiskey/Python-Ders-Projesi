@@ -57,6 +57,9 @@ class MenuMixin:
         self.delete_object_action = self._action("act.delete_object", self.delete_selected_object)
         self.create_index_action = self._action("act.create_index",
                                                 lambda: self.create_index(""))
+        self.create_view_action = self._action("act.create_view", lambda: self.create_view())
+        self.create_trigger_action = self._action("act.create_trigger",
+                                                  lambda: self.create_trigger())
         # explicit keys: Qt has no standard Preferences/Quit shortcut on Windows
         self.preferences_action = self._action("act.preferences", self.show_preferences,
                                                "Ctrl+,")
@@ -81,6 +84,7 @@ class MenuMixin:
             self.close_action, self.import_csv_action, self.export_csv_action,
             self.export_sql_action, self.create_table_action, self.modify_table_action,
             self.delete_object_action, self.create_index_action, self.vacuum_action,
+            self.create_view_action, self.create_trigger_action,
             self.integrity_action, self.fk_check_action, self.import_json_action,
             *self.export_format_actions, self.stats_action, self.fake_data_action,
             self.new_pane_action,
@@ -115,7 +119,9 @@ class MenuMixin:
                        self.delete_object_action):
             edit_menu.addAction(action)
         edit_menu.addSeparator()
-        edit_menu.addAction(self.create_index_action)
+        for action in (self.create_index_action, self.create_view_action,
+                       self.create_trigger_action):
+            edit_menu.addAction(action)
         edit_menu.addSeparator()
         edit_menu.addAction(self.preferences_action)
 

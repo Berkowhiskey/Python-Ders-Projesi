@@ -975,3 +975,50 @@ def test_shift_click_sorts_by_several_columns(window, qapp):
     assert model.headerData(city, horizontal) == "sehir"
     window.browse_table("urunler")
     assert model.query.sort == [] and not header.isSortIndicatorShown()
+
+
+def test_create_view_and_trigger_dialogs(window, qapp, monkeypatch):
+    from app.core import schema
+    from app.ui.dialogs.create_view import CreateTriggerDialog, CreateViewDialog
+
+    attempts = []
+
+    def view_exec(dialog):
+        attempts.append(dialog)
+        ok = dialog.button_box.button(dialog.button_box.StandardButton.Ok)
+        if len(attempts) == 1:
+            assert not ok.isEnabled() and dialog.error_label.text()
+            dialog.name_edit.setText("pahalı ürünler")
+            dialog.editor.setPlainText("SELECT ad, fiyatt FROM urunler WHERE fiyat > 1000;")
+        else:  # the same dialog comes back with the text still there
+            assert dialog is attempts[0] and "fiyatt" in dialog.editor.toPlainText()
+            dialog.editor.setPlainText("SELECT ad, fiyat FROM urunler WHERE fiyat > 1000;")
+        assert ok.isEnabled()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(CreateViewDialog, "exec", view_exec)
+    window.create_view_action.trigger()
+    qapp.processEvents()
+    assert len(attempts) == 2 and len(window.errors) == 1 and "fiyatt" in window.errors[0]
+    window.browse_table("pahalı ürünler")
+    assert window.browse_tab.model.total_rows == 5
+
+    def trigger_exec(dialog):
+        assert dialog.table_combo.currentText() == "urunler"
+        dialog.name_edit.setText("trg_ad")
+        dialog.event_combo.setCurrentText("UPDATE")
+        dialog.column_list.item(1).setCheckState(Qt.CheckState.Checked)
+        dialog.when_edit.setText("NEW.ad <> OLD.ad")
+        dialog.editor.setPlainText("INSERT INTO kategoriler (ad) VALUES (NEW.ad)")
+        assert 'UPDATE OF "ad" ON "urunler"' in dialog.preview.toPlainText()
+        dialog.table_combo.setCurrentText("pahalı ürünler")
+        assert dialog.timing_combo.currentText() == "INSTEAD OF"
+        dialog.table_combo.setCurrentText("urunler")
+        dialog.column_list.item(1).setCheckState(Qt.CheckState.Checked)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(CreateTriggerDialog, "exec", trigger_exec)
+    window.structure_tab.create_trigger_requested.emit("urunler")
+    assert "trg_ad" in schema.list_triggers(window.db)
+    window.db.execute("UPDATE urunler SET ad = 'Yeni ad' WHERE id = 1")
+    assert window.db.fetchone("SELECT COUNT(*) FROM kategoriler WHERE ad = 'Yeni ad'") == (1,)

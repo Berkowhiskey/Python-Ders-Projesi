@@ -10,11 +10,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 
 from app import APP_NAME
-from app.core import import_export, pragmas, schema, table_ops
+from app.core import import_export, pragmas, schema, table_ops, view_ops
 from app.core.table_ops import ForeignKeysEnabledError
 from app.core.utils import human_size, quote_identifier
 from app.ui.dialogs.create_index import CreateIndexDialog
 from app.ui.dialogs.create_table import CreateTableDialog
+from app.ui.dialogs.create_view import CreateTriggerDialog, CreateViewDialog
 from app.ui.dialogs.export import ExportCsvDialog, ExportSqlDialog
 from app.ui.dialogs.import_csv import ImportCsvDialog
 from app.ui.dialogs.results import ResultsDialog
@@ -161,6 +162,45 @@ class DatabaseActionsMixin:
             return
         self.statusBar().showMessage(t("status.index_created", name=dialog.index_def().name),
                                      5000)
+
+    def _names_for_completion(self) -> tuple[dict[str, list[str]], set[str]]:
+        columns = {name: [c.name for c in cols]
+                   for name, cols in schema.get_schema_map(self.db).items()}
+        return columns, set(schema.list_views(self.db))
+
+    def create_view(self) -> None:
+        """Edit > Create View (the dialog stays open until the view works)."""
+        if not self.db.is_open:
+            return
+        dialog = CreateViewDialog(*self._names_for_completion(), parent=self)
+        while dialog.exec() == QDialog.DialogCode.Accepted:
+            try:
+                view_ops.create_view(self.db, dialog.view_name(), dialog.select_sql())
+            except sqlite3.Error as exc:
+                self.show_error(exc, t("msg.view_failed"))
+                continue
+            self.statusBar().showMessage(t("status.view_created", name=dialog.view_name()), 5000)
+            return
+
+    def create_trigger(self, table: str = "") -> None:
+        """Edit > Create Trigger (the dialog stays open until the trigger compiles)."""
+        if not self.db.is_open:
+            return
+        columns, views = self._names_for_completion()
+        if not columns:
+            QMessageBox.information(self, APP_NAME, t("msg.no_tables"))
+            return
+        dialog = CreateTriggerDialog(columns, views,
+                                     table or self.browse_tab.current_table() or "", self)
+        while dialog.exec() == QDialog.DialogCode.Accepted:
+            trigger = dialog.trigger_def()
+            try:
+                view_ops.create_trigger(self.db, trigger)
+            except sqlite3.Error as exc:
+                self.show_error(exc, t("msg.trigger_failed"))
+                continue
+            self.statusBar().showMessage(t("status.trigger_created", name=trigger.name), 5000)
+            return
 
     # ------------------------------------------------------------------ import
     def import_csv(self, path: str | None = None) -> None:

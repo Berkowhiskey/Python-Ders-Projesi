@@ -32,6 +32,8 @@ class StructureTab(QWidget):
     delete_requested = Signal(str, str)  # type, name
     create_table_requested = Signal()
     create_index_requested = Signal(str)  # table name ('' = none selected)
+    create_view_requested = Signal()
+    create_trigger_requested = Signal(str)  # table or view name ('' = none selected)
 
     def __init__(self, db: DatabaseManager, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -40,15 +42,22 @@ class StructureTab(QWidget):
         bar = QHBoxLayout()
         self.create_table_button = QPushButton(t("struct.create_table"))
         self.create_index_button = QPushButton(t("struct.create_index"))
+        self.create_view_button = QPushButton(t("act.create_view"))
+        self.create_trigger_button = QPushButton(t("act.create_trigger"))
         self.modify_button = QPushButton(t("struct.modify_table"))
         self.delete_button = QPushButton(t("struct.delete"))
         self.create_table_button.clicked.connect(self.create_table_requested)
         self.create_index_button.clicked.connect(
             lambda: self.create_index_requested.emit(self._selected_table() or "")
         )
+        self.create_view_button.clicked.connect(lambda: self.create_view_requested.emit())
+        self.create_trigger_button.clicked.connect(
+            lambda: self.create_trigger_requested.emit(self._selected_relation() or "")
+        )
         self.modify_button.clicked.connect(self._on_modify_clicked)
         self.delete_button.clicked.connect(self._on_delete_clicked)
-        for button in (self.create_table_button, self.create_index_button, self.modify_button,
+        for button in (self.create_table_button, self.create_index_button,
+                       self.create_view_button, self.create_trigger_button, self.modify_button,
                        self.delete_button):
             bar.addWidget(button)
         bar.addStretch()
@@ -141,11 +150,17 @@ class StructureTab(QWidget):
         selected = self.selected_object()
         return selected[1] if selected and selected[0] == "table" else None
 
+    def _selected_relation(self) -> str | None:
+        selected = self.selected_object()
+        return selected[1] if selected and selected[0] in ("table", "view") else None
+
     def _update_buttons(self) -> None:
         is_open = self._db.is_open
         selected = self.selected_object() if is_open else None
         self.create_table_button.setEnabled(is_open)
         self.create_index_button.setEnabled(is_open)
+        self.create_view_button.setEnabled(is_open)
+        self.create_trigger_button.setEnabled(is_open)
         self.modify_button.setEnabled(bool(selected and selected[0] == "table"))
         self.delete_button.setEnabled(selected is not None)
 
@@ -177,6 +192,9 @@ class StructureTab(QWidget):
                 menu.addAction(t("struct.modify_table"), lambda: self.modify_requested.emit(name))
                 menu.addAction(t("struct.create_index"),
                                lambda: self.create_index_requested.emit(name))
+            if obj_type in ("table", "view"):
+                menu.addAction(t("act.create_trigger"),
+                               lambda: self.create_trigger_requested.emit(name))
             delete = QAction(t("struct.delete_object", type=t(f"type.{obj_type}")), menu)
             delete.triggered.connect(lambda: self.delete_requested.emit(obj_type, name))
             menu.addAction(delete)
@@ -184,6 +202,7 @@ class StructureTab(QWidget):
             menu.addAction(t("struct.copy_create"), lambda: self._copy_create(name))
             menu.addSeparator()
         menu.addAction(t("struct.create_table"), self.create_table_requested.emit)
+        menu.addAction(t("act.create_view"), self.create_view_requested.emit)
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 
     def _copy_create(self, name: str) -> None:

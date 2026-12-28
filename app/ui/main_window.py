@@ -121,6 +121,8 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
         st.delete_requested.connect(self.delete_object)
         st.create_table_requested.connect(self.create_table)
         st.create_index_requested.connect(self.create_index)
+        st.create_view_requested.connect(self.create_view)
+        st.create_trigger_requested.connect(self.create_trigger)
         self._connect_pane(self.browse_area.primary)
         self.browse_area.pane_added.connect(self._connect_pane)
         self.browse_area.active_changed.connect(lambda _p: self._on_active_pane_changed())

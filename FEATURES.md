@@ -141,3 +141,7 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [x] **F33** Birden çok sütuna göre sıralama
   - *Veriyi Gözat*: başlığa tık tek sütuna göre sıralar; **Shift+tık** sütunu sıralamaya ekler, tekrar Shift+tık ters çevirir, üçüncüsü çıkarır
   - Birden çok sütunda başlıklar sırayı gösterir (`sehir ▲1`, `ad ▼2`); metin sütunları Türk alfabesine göre sıralanır (c < ç < d)
+- [x] **F34** Görünüm ve tetikleyici oluşturma
+  - *Düzen > Görünüm Oluştur* / *Tetikleyici Oluştur*, Yapı sekmesindeki butonlar veya tabloya sağ tık
+  - Görünüm: ad + SELECT; tetikleyici: AFTER / BEFORE (görünümlerde INSTEAD OF), INSERT / UPDATE / DELETE, isteğe bağlı sütunlar ve WHEN koşulu
+  - Otomatik tamamlama ve canlı SQL önizleme; olmayan tablo veya sütun oluşturma anında yakalanır, hata olursa yazılanlar kaybolmaz
