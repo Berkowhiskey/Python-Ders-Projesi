@@ -29,6 +29,30 @@ def test_parse_filter(expr, sql, params):
     assert parse_filter("c", expr) == (sql, params)
 
 
+def test_sort_follows_turkish_alphabet(db):
+    db.execute("CREATE TABLE t (ad TEXT, n INTEGER)")
+    words = ["Zonguldak", "Çorum", "Denizli", "cz", "Iğdır", "İzmir", "Hatay", "şeker", "su",
+             "Öz", "oz", "Ğ", "gz", "Uz", "üç", "Van", None]
+    db.executemany("INSERT INTO t VALUES (?, ?)", [(w, i) for i, w in enumerate(words)])
+    q = browse.make_browse_query(db, "t")
+    assert q.text_columns == {"ad"}
+    q.sort = [("ad", "ASC")]
+    expected = [None, "cz", "Çorum", "Denizli", "gz", "Ğ", "Hatay", "Iğdır", "İzmir", "oz", "Öz",
+                "su", "şeker", "Uz", "üç", "Van", "Zonguldak"]
+    assert [r[1] for r in browse.fetch_page(db, q, 0, 50)[1]] == expected
+    q.sort = [("ad", "DESC")]
+    assert [r[1] for r in browse.fetch_page(db, q, 0, 50)[1]] == expected[::-1]
+
+
+def test_sorted_pages_never_repeat_rows(db):
+    db.execute("CREATE TABLE t (grp TEXT)")
+    db.executemany("INSERT INTO t VALUES (?)", [("same",)] * 95)
+    q = browse.make_browse_query(db, "t")
+    q.sort = [("grp", "DESC")]
+    ids = [r[0] for offset in range(0, 95, 10) for r in browse.fetch_page(db, q, offset, 10)[1]]
+    assert len(ids) == len(set(ids)) == 95
+
+
 def test_filter_ignores_case_of_turkish_letters(db):
     db.execute("CREATE TABLE t (a)")
     db.executemany("INSERT INTO t VALUES (?)",
@@ -73,7 +97,7 @@ def test_build_select_with_filters_and_sort():
                     sort=[("age", "DESC"), ("name", "ASC")])
     select, count, params = browse.build_select(q)
     assert select == ('SELECT rowid AS _rowid_, * FROM "my table" WHERE "age" > ? AND '
-                      '"name" LIKE ? ORDER BY "age" DESC, "name" ASC')
+                      '"name" LIKE ? ORDER BY "age" DESC, "name" ASC, rowid ASC')
     assert count == 'SELECT COUNT(*) FROM "my table" WHERE "age" > ? AND "name" LIKE ?'
     assert params == [30, "%a%"]
 

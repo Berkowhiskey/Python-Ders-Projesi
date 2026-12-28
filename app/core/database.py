@@ -18,11 +18,13 @@ from app.core.utils import (
     is_transaction_statement,
     is_write_statement,
     statement_keyword,
+    turkish_sort_key,
 )
 
 SOURCE_APP = "app"
 SOURCE_USER = "user"
-FOLD_FUNCTION = "pydb_fold"  # SQL function registered on every connection
+FOLD_FUNCTION = "pydb_fold"  # SQL functions registered on every connection
+SORT_FUNCTION = "pydb_sort_key"
 
 
 class NoDatabaseError(RuntimeError):
@@ -44,6 +46,11 @@ def _sql_fold(value: Any) -> Any:
     if isinstance(value, str):
         return fold_text(value)
     return None if isinstance(value, bytes) else value
+
+
+def _sql_sort_key(value: Any) -> Any:
+    """SQL function: key ordering text by the Turkish alphabet (other types unchanged)."""
+    return turkish_sort_key(value) if isinstance(value, str) else value
 
 
 LogListener = Callable[[LogEntry], None]
@@ -131,6 +138,7 @@ class DatabaseManager:
             conn.close()
             raise
         conn.create_function(FOLD_FUNCTION, 1, _sql_fold, deterministic=True)
+        conn.create_function(SORT_FUNCTION, 1, _sql_sort_key, deterministic=True)
         with self._lock:
             self._conn = conn
             self._path = None if str(path) == ":memory:" else target.resolve()

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core import schema
-from app.core.database import FOLD_FUNCTION, DatabaseManager
+from app.core.database import FOLD_FUNCTION, SORT_FUNCTION, DatabaseManager
 from app.core.utils import fold_text, quote_identifier
 
 ROWID_ALIAS = "_rowid_"
@@ -87,6 +87,7 @@ class BrowseQuery:
     sort: list[tuple[str, str]] = field(default_factory=list)  # (column, 'ASC'|'DESC')
     key_columns: list[str] = field(default_factory=list)  # [] -> rowid, else PK columns
     with_rowid: bool = True  # False for views / WITHOUT ROWID tables
+    text_columns: set[str] = field(default_factory=set)  # sorted by the Turkish alphabet
 
 
 def build_where(filters: dict[str, str]) -> tuple[str, list[Any]]:
@@ -109,23 +110,43 @@ def build_select(query: BrowseQuery) -> tuple[str, str, list[Any]]:
     columns = f"rowid AS {ROWID_ALIAS}, *" if query.with_rowid else "*"
     select = f"SELECT {columns} FROM {table}{where}"
     if query.sort:
-        select += " ORDER BY " + ", ".join(
-            f"{quote_identifier(col)} {'DESC' if order.upper() == 'DESC' else 'ASC'}"
-            for col, order in query.sort
-        )
+        select += " ORDER BY " + ", ".join(_order_terms(query))
     count = f"SELECT COUNT(*) FROM {table}{where}"
     return select, count, params
 
 
+def _order_terms(query: BrowseQuery) -> list[str]:
+    """ORDER BY terms; the row identity comes last so that paging never repeats a row."""
+    terms, direction = [], "ASC"
+    for col, order in query.sort:
+        name = quote_identifier(col)
+        direction = "DESC" if order.upper() == "DESC" else "ASC"
+        if col in query.text_columns:
+            terms.append(f"{SORT_FUNCTION}({name}) {direction}")
+        terms.append(f"{name} {direction}")
+    if query.with_rowid:
+        terms.append(f"rowid {direction}")
+    else:
+        terms.extend(f"{quote_identifier(c)} {direction}" for c in query.key_columns)
+    return terms
+
+
+def _is_text_type(declared: str) -> bool:
+    """TEXT affinity, or no declared type at all (SQLite may store text there)."""
+    upper = declared.upper()
+    return not upper or ("INT" not in upper and any(x in upper for x in ("CHAR", "CLOB", "TEXT")))
+
+
 def make_browse_query(db: DatabaseManager, table: str) -> BrowseQuery:
     """Create a BrowseQuery with the right row-identity strategy for ``table``."""
-    obj_type = schema.object_type(db, table)
-    if obj_type == "view":
-        return BrowseQuery(table=table, with_rowid=False)
+    text_columns = {c.name for c in schema.get_columns(db, table) if _is_text_type(c.type)}
+    if schema.object_type(db, table) == "view":
+        return BrowseQuery(table=table, with_rowid=False, text_columns=text_columns)
     if schema.is_without_rowid(db, table):
         return BrowseQuery(table=table, with_rowid=False,
-                           key_columns=schema.get_primary_key(db, table))
-    return BrowseQuery(table=table, with_rowid=True)
+                           key_columns=schema.get_primary_key(db, table),
+                           text_columns=text_columns)
+    return BrowseQuery(table=table, with_rowid=True, text_columns=text_columns)
 
 
 def fetch_page(

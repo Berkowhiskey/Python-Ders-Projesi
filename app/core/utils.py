@@ -210,6 +210,21 @@ def fold_text(text: str) -> str:
     return text.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
 
 
+# "ç" sorts after every "c…" and before "d": base letter + the highest character.
+_AFTER = "\uffff"
+_TR_SORT = str.maketrans({
+    "I": "h" + _AFTER, "ı": "h" + _AFTER, "İ": "i",
+    **{ch: base + _AFTER for base, letters in
+       {"c": "çÇ", "g": "ğĞ", "o": "öÖ", "s": "şŞ", "u": "üÜ"}.items() for ch in letters},
+    "â": "a", "Â": "a", "î": "i", "Î": "i", "û": "u", "Û": "u",
+})
+
+
+def turkish_sort_key(text: str) -> str:
+    """Key that orders text by the Turkish alphabet, ignoring case (c < ç < d, h < ı < i)."""
+    return text.translate(_TR_SORT).lower()
+
+
 def app_data_dir() -> Path:
     """Folder for the log file and query history (``PYDB_DATA_DIR`` overrides it)."""
     custom = os.environ.get("PYDB_DATA_DIR")
