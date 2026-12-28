@@ -116,6 +116,19 @@ def test_iter_rows_batches(db):
         list(range(25))
 
 
+def test_iter_rows_runs_the_query_once_and_releases_the_table(db):
+    db.execute("CREATE TABLE t (a)")
+    db.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(50)])
+    db.commit()
+    entries = []
+    db.add_log_listener(entries.append)
+    rows = db.iter_rows("SELECT a FROM t", batch_size=10)
+    assert next(rows) == (0,)
+    rows.close()  # stopped half-way
+    assert len(entries) == 1
+    db.execute("DROP TABLE t")
+
+
 def test_tools(people_db):
     assert people_db.integrity_check() == ["ok"]
     assert people_db.foreign_key_check() == []

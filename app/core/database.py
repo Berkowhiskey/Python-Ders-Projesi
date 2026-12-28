@@ -293,15 +293,20 @@ class DatabaseManager:
     def iter_rows(
         self, sql: str, params: Sequence[Any] = (), batch_size: int = 1000
     ) -> Iterator[tuple]:
-        """Stream query rows in batches using LIMIT/OFFSET (never all in memory)."""
-        offset = 0
-        while True:
-            batch = self.fetchall(f"SELECT * FROM ({sql}\n) LIMIT ? OFFSET ?",
-                                  (*params, batch_size, offset))
-            yield from batch
-            if len(batch) < batch_size:
-                return
-            offset += batch_size
+        """Stream query rows in batches from one cursor (never all in memory).
+
+        LIMIT/OFFSET would make SQLite skip all previous rows again for every batch.
+        """
+        cursor = self.execute(sql, params)
+        try:
+            while True:
+                with self._lock:
+                    batch = cursor.fetchmany(batch_size)
+                if not batch:
+                    return
+                yield from batch
+        finally:
+            cursor.close()  # an unfinished read would keep the table locked
 
     def interrupt(self) -> None:
         """Abort a running query (safe to call from another thread)."""
