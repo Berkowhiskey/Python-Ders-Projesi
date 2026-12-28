@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 
 from app import APP_NAME
 from app.core import import_export, pragmas, schema, table_ops, view_ops
+from app.core.backup import backup_database
 from app.core.table_ops import ForeignKeysEnabledError
 from app.core.utils import human_size, quote_identifier
 from app.ui.dialogs.create_index import CreateIndexDialog
@@ -329,6 +330,20 @@ class DatabaseActionsMixin:
         self.statusBar().showMessage(t("status.dump_exported", n=count, path=path), 6000)
 
     # ------------------------------------------------------------------ tools
+    def backup(self) -> None:
+        """File > Back Up: copy the database next to the original file, without questions."""
+        if self.db.path is None:
+            return
+        try:
+            with _WaitCursor():
+                path = backup_database(self.db)
+        except (sqlite3.Error, OSError) as exc:
+            self.show_error(exc, t("msg.backup_failed"))
+            return
+        key = "status.backup_pending" if self.db.in_transaction else "status.backup_done"
+        self.statusBar().showMessage(t(key, name=path.name, size=human_size(path.stat().st_size)),
+                                     10_000)
+
     def compact_database(self) -> None:
         """Tools > Compact Database (VACUUM; needs no pending changes)."""
         if self.db.in_transaction:

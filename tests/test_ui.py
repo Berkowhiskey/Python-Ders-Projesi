@@ -1022,3 +1022,17 @@ def test_create_view_and_trigger_dialogs(window, qapp, monkeypatch):
     assert "trg_ad" in schema.list_triggers(window.db)
     window.db.execute("UPDATE urunler SET ad = 'Yeni ad' WHERE id = 1")
     assert window.db.fetchone("SELECT COUNT(*) FROM kategoriler WHERE ad = 'Yeni ad'") == (1,)
+
+
+def test_backup_action(window, tmp_path):
+    window.backup_action.trigger()
+    copies = list(tmp_path.glob("demo_yedek_*.db"))
+    assert len(copies) == 1 and copies[0].name in window.statusBar().currentMessage()
+    assert window.db.path.name == "demo.db" and not window.db.in_transaction
+    window.db.execute("DELETE FROM stok_hareketleri")
+    window.backup_action.trigger()
+    assert len(list(tmp_path.glob("demo_yedek_*.db"))) == 2
+    assert "Yazılmamış" in window.statusBar().currentMessage()
+    window.db.rollback()
+    window.close_database()
+    assert not window.backup_action.isEnabled()

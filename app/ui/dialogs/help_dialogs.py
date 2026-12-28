@@ -29,6 +29,7 @@ SHORTCUTS: list[tuple[str, str, str]] = [
     ("keys.general", "Ctrl+O", "act.open"),
     ("keys.general", "Ctrl+W / Ctrl+F4", "act.close"),
     ("keys.general", "Ctrl+S", "act.write"),
+    ("keys.general", "Ctrl+B", "act.backup"),
     ("keys.general", "Ctrl+Q", "act.quit"),
     ("keys.general", "Ctrl+1 … Ctrl+5", "keys.switch_tab"),
     ("keys.general", "F1", "act.shortcuts"),

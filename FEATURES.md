@@ -145,3 +145,6 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - *Düzen > Görünüm Oluştur* / *Tetikleyici Oluştur*, Yapı sekmesindeki butonlar veya tabloya sağ tık
   - Görünüm: ad + SELECT; tetikleyici: AFTER / BEFORE (görünümlerde INSTEAD OF), INSERT / UPDATE / DELETE, isteğe bağlı sütunlar ve WHEN koşulu
   - Otomatik tamamlama ve canlı SQL önizleme; olmayan tablo veya sütun oluşturma anında yakalanır, hata olursa yazılanlar kaybolmaz
+- [x] **F35** Tek tuşla yedek
+  - *Dosya > Yedek Al* (`Ctrl+B`) veya araç çubuğu: veritabanının tarihli kopyası aynı klasöre yazılır (`demo_yedek_20261228_120000.db`), var olan dosyanın üzerine yazılmaz
+  - SQLite'ın yedekleme arayüzü kullanılır; yazılmamış değişiklikler yedeğe girmez ve durum çubuğunda bu belirtilir

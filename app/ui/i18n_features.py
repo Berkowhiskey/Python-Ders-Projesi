@@ -307,6 +307,15 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
     "msg.trigger_failed": ("Tetikleyici oluşturulamadı.", "Could not create the trigger."),
     "status.view_created": ("'{name}' görünümü oluşturuldu", "View '{name}' created"),
     "status.trigger_created": ("'{name}' tetikleyicisi oluşturuldu", "Trigger '{name}' created"),
+    # F35 backup
+    "act.backup": ("Ye&dek Al", "&Back Up"),
+    "tip.backup": ("Veritabanının tarihli bir kopyasını aynı klasöre kaydeder",
+                   "Saves a dated copy of the database in the same folder"),
+    "msg.backup_failed": ("Yedek alınamadı.", "Could not back up the database."),
+    "status.backup_done": ("Yedek alındı: {name} ({size})", "Backup created: {name} ({size})"),
+    "status.backup_pending": (
+        "Yedek alındı: {name} ({size}). Yazılmamış değişiklikler yedeğe dahil değil.",
+        "Backup created: {name} ({size}). Unwritten changes are not included."),
     # F31 browse panes
     "browse.new_pane": ("Yeni panel", "New pane"),
     "browse.new_pane_tip": ("Başka bir tabloyu yan yana göster (Ctrl+Shift+B, en fazla 4)",
