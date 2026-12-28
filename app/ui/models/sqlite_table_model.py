@@ -12,6 +12,7 @@ from app.core import browse, schema
 from app.core.browse import ROWID_ALIAS, BrowseQuery
 from app.core.cond_format import FormatRule, first_match
 from app.core.database import DatabaseManager
+from app.core.find_replace import convert_like
 from app.ui.i18n import t
 from app.ui.models.cell_format import cell_role_data, is_blob, is_image, thumbnail
 
@@ -59,6 +60,7 @@ class SqliteTableModel(QAbstractTableModel):
         self._total = 0
         self._offset = 0  # 1 if the first fetched column is the rowid
         self.editable = False
+        self.order_stale = False  # an edit may have moved rows in the sort or the filter
         self.format_rules: list[FormatRule] = []
 
     # ------------------------------------------------------------------ setup
@@ -112,6 +114,7 @@ class SqliteTableModel(QAbstractTableModel):
 
     def reload(self) -> None:
         """Re-count and reload the first chunk."""
+        self.order_stale = False
         self.beginResetModel()
         self._rows = []
         self._total = 0
@@ -134,10 +137,12 @@ class SqliteTableModel(QAbstractTableModel):
         return not parent.isValid() and self._query is not None and len(self._rows) < self._total
 
     def fetchMore(self, parent: QModelIndex = QModelIndex()) -> None:  # noqa: N802
-        if parent.isValid() or self._query is None:
-            return
+        if not parent.isValid() and self._query is not None:
+            self._append_rows(self._chunk)
+
+    def _append_rows(self, count: int) -> None:
         try:
-            _cols, rows = browse.fetch_page(self._db, self._query, len(self._rows), self._chunk)
+            _cols, rows = browse.fetch_page(self._db, self._query, len(self._rows), count)
         except sqlite3.Error as exc:
             self.error_occurred.emit(str(exc))
             return
@@ -150,9 +155,10 @@ class SqliteTableModel(QAbstractTableModel):
         self.endInsertRows()
 
     def fetch_all_until(self, row_count: int) -> None:
-        """Load chunks until at least ``row_count`` rows are loaded (or all)."""
-        while len(self._rows) < row_count and self.canFetchMore():
-            self.fetchMore()
+        """Load rows until at least ``row_count`` are loaded (or all), with one query."""
+        missing = row_count - len(self._rows)
+        if missing > 0 and self.canFetchMore():
+            self._append_rows(max(missing, self._chunk))
 
     # ------------------------------------------------------------------ Qt model API
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: N802
@@ -240,7 +246,7 @@ class SqliteTableModel(QAbstractTableModel):
         if isinstance(value, str):
             if old is None and value == "":
                 return False
-            value = _convert_like(old, value)
+            value = convert_like(old, value)
         if value == old and type(value) is type(old):
             return False
         return self.set_cell_value(index.row(), index.column(), value)
@@ -275,6 +281,8 @@ class SqliteTableModel(QAbstractTableModel):
             return False
         if fresh is not None:
             self._rows[row] = list(fresh)
+        if self._query.filters or self._query.sort:
+            self.order_stale = True
         left = self.index(row, 0)
         self.dataChanged.emit(left, self.index(row, len(self._columns) - 1))
         return True
@@ -310,16 +318,3 @@ class SqliteTableModel(QAbstractTableModel):
             return 0
         self.reload()
         return deleted
-
-
-def _convert_like(old: Any, text: str) -> Any:
-    """Keep numeric types when the user edits a numeric cell with numeric text."""
-    if isinstance(old, bool) or not isinstance(old, (int, float)):
-        return text
-    try:
-        return int(text)
-    except ValueError:
-        try:
-            return float(text.replace(",", ".")) if text.count(",") <= 1 else text
-        except ValueError:
-            return text

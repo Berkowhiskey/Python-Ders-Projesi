@@ -21,14 +21,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.core import browse, schema
+from app.core import browse, find_replace, schema
 from app.core.cond_format import FormatRule, rules_from_json, rules_to_json
 from app.core.database import DatabaseManager
+from app.core.progress import OperationCancelled
 from app.ui import preferences
 from app.ui.app_settings import settings
 from app.ui.dialogs.cond_format_dialog import CondFormatDialog
 from app.ui.i18n import t
 from app.ui.models.sqlite_table_model import SqliteTableModel
+from app.ui.progress import run_with_progress
+from app.ui.widgets.browse_find_bar import BrowseFindBar
 from app.ui.widgets.filter_header import FilterHeader
 from app.ui.widgets.grid_copy import copy_as_tsv, install_copy_menu
 
@@ -45,6 +48,7 @@ class BrowseTab(QWidget):
     close_requested = Signal()  # extra panes of the Browse area (F31)
     cell_cleared = Signal()
     status_message = Signal(str)
+    rows_replaced = Signal()  # many rows changed: other panes must reload
 
     def __init__(self, db: DatabaseManager, parent: QWidget | None = None,
                  closable: bool = False) -> None:
@@ -72,6 +76,9 @@ class BrowseTab(QWidget):
         self.delete_button = bar.addAction(t("browse.delete"), self._on_delete_clicked)
         self.format_button = bar.addAction(t("cf.button"), self.edit_format_rules)
         self.format_button.setToolTip(t("cf.tip"))
+        self.find_button = bar.addAction(t("bfind.button"),
+                                         lambda: self.find_bar.show_bar(replace=True))
+        self.find_button.setToolTip(t("bfind.tip"))
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(spacer)
@@ -82,6 +89,12 @@ class BrowseTab(QWidget):
             close_action.setToolTip(t("browse.close_pane"))
         self.toolbar = bar
         layout.addWidget(bar)
+
+        self.find_bar = BrowseFindBar()
+        self.find_bar.find_requested.connect(self.find_next)
+        self.find_bar.replace_requested.connect(self.replace_current)
+        self.find_bar.replace_all_requested.connect(self.replace_all)
+        layout.addWidget(self.find_bar)
 
         prefs = preferences.current()
         self.model = SqliteTableModel(db, self, prefs.chunk_size, prefs.null_text)
@@ -100,12 +113,19 @@ class BrowseTab(QWidget):
         self.view.selectionModel().currentChanged.connect(self._on_current_changed)
         self.header.filters_changed.connect(self._on_filters_changed)
         layout.addWidget(self.view)
+        self.find_bar.closed.connect(self.view.setFocus)
         install_copy_menu(self.view, lambda: self.current_table() or "table",
                           self._extend_context_menu)
         copy = QShortcut(QKeySequence.StandardKey.Copy, self.view, self._copy_selection)
         copy.setContext(Qt.ShortcutContext.WidgetShortcut)
         refresh = QShortcut(QKeySequence(Qt.Key.Key_F5), self, self.reload)
         refresh.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        for keys, slot in (("Ctrl+F", lambda: self.find_bar.show_bar(replace=False)),
+                           ("Ctrl+H", lambda: self.find_bar.show_bar(replace=True)),
+                           ("F3", lambda: self.find_next(False)),
+                           ("Shift+F3", lambda: self.find_next(True))):
+            shortcut = QShortcut(QKeySequence(keys), self, slot)
+            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._update_buttons()
 
     # ------------------------------------------------------------------ tables
@@ -175,6 +195,7 @@ class BrowseTab(QWidget):
             for i, col in enumerate(self.model.columns):
                 if col in self.model.query.filters:
                     self.header.set_filter_text(i, self.model.query.filters[col])
+        self.find_bar.set_columns(self.model.columns, self.model.editable)
         self._show_sort()
         self._fit_columns()
         self._update_buttons()
@@ -194,6 +215,7 @@ class BrowseTab(QWidget):
         self.delete_button.setEnabled(editable)
         self.refresh_button.setEnabled(has_table)
         self.clear_filters_button.setEnabled(has_table)
+        self.find_button.setEnabled(has_table)
         self.view.setEditTriggers(EDIT_TRIGGERS if editable
                                   else QAbstractItemView.EditTrigger.NoEditTriggers)
 
@@ -236,6 +258,98 @@ class BrowseTab(QWidget):
             )
         else:
             self.cell_cleared.emit()
+
+    # ------------------------------------------------------------------ find and replace
+    def _search(self, writable: bool = False):
+        """``(pattern, columns)`` from the bar; None if there is nothing to search."""
+        text = self.find_bar.find_edit.text()
+        if not text or self.model.query is None:
+            return None
+        chosen = self.find_bar.column()
+        columns = [c for c in range(self.model.columnCount())
+                   if chosen in (None, c) and (not writable or self.model.is_editable(c))]
+        return find_replace.compile_search(text, self.find_bar.case_check.isChecked()), columns
+
+    def find_next(self, backward: bool = False) -> bool:
+        """Select the next (previous) matching cell of the whole table, wrapping around."""
+        search = self._search()
+        if search is None:
+            self.find_bar.show_bar()
+            return False
+        pattern, columns = search
+        current = self.view.currentIndex()
+        after = (current.row(), current.column()) if current.isValid() else (0, -1)
+        if self.model.order_stale:  # row numbers of the grid and the database differ
+            key = self.model.row_key(after[0]) if current.isValid() else None
+            self.model.reload()
+            self.model.fetch_all_until(after[0] + 1)
+            if after[0] >= self.model.rowCount() or self.model.row_key(after[0]) != key:
+                after = (after[0], -1)  # another row has moved here: search it too
+        try:
+            cell = run_with_progress(
+                self.window(), t("progress.search"),
+                lambda progress: find_replace.find_cell(
+                    self._db, self.model.query, columns, pattern, after, backward, progress))
+        except OperationCancelled:
+            return False
+        except sqlite3.Error as exc:
+            self._on_model_error(str(exc))
+            return False
+        self.find_bar.message.setText("" if cell else t("find.none"))
+        if cell is None:
+            return False
+        self.model.fetch_all_until(cell[0] + 1)
+        index = self.model.index(*cell)
+        self.view.setCurrentIndex(index)
+        self.view.scrollTo(index)
+        return True
+
+    def replace_current(self) -> None:
+        """Replace in the selected cell if it matches, then go to the next match."""
+        search = self._search(writable=True)
+        index = self.view.currentIndex()
+        if search is None:
+            return
+        pattern, columns = search
+        if index.isValid() and index.column() in columns:
+            value = self.model.value(index.row(), index.column())
+            if find_replace.matches(pattern, value):
+                new = find_replace.replaced_value(pattern, value,
+                                                  self.find_bar.replace_edit.text())
+                if not self.model.set_cell_value(index.row(), index.column(), new):
+                    return
+        self.find_next()
+
+    def replace_all(self) -> int:
+        """Replace in every matching cell of the filtered rows, after a confirmation."""
+        search = self._search(writable=True)
+        if search is None or not self.model.editable:
+            return 0
+        pattern, columns = search
+        try:
+            plan = run_with_progress(
+                self.window(), t("progress.search"),
+                lambda progress: find_replace.plan_replace(
+                    self._db, self.model.query, self.model.columns, columns, pattern,
+                    self.find_bar.replace_edit.text(), progress))
+            if not plan.cells:
+                self.find_bar.message.setText(t("find.none"))
+                return 0
+            question = "bfind.confirm_filtered" if self.model.query.filters else "bfind.confirm"
+            answer = QMessageBox.question(self, t("find.replace_all"), t(
+                question, n=plan.cells, rows=len(plan.changes), table=plan.table))
+            if answer != QMessageBox.StandardButton.Yes:
+                return 0
+            count = find_replace.apply_replace(self._db, plan)
+        except OperationCancelled:
+            return 0
+        except sqlite3.Error as exc:
+            self._on_model_error(str(exc))
+            return 0
+        self.rows_replaced.emit()
+        self.find_bar.message.setText(t("find.replaced", n=count))
+        self.status_message.emit(t("bfind.done", n=count))
+        return count
 
     # ------------------------------------------------------------------ sorting
     def _on_sort_requested(self, section: int, extend: bool) -> None:

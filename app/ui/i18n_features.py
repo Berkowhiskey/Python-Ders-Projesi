@@ -324,6 +324,25 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
                                 "Import cancelled, the database was not changed."),
     "status.export_cancelled": ("Dışa aktarma iptal edildi, dosya yazılmadı.",
                                 "Export cancelled, no file was written."),
+    # F37 find and replace in Browse Data
+    "bfind.button": ("Bul / değiştir", "Find / replace"),
+    "bfind.tip": ("Tablonun tüm satırlarında ara (Ctrl+F) ve değiştir (Ctrl+H)",
+                  "Search (Ctrl+F) and replace (Ctrl+H) in all rows of the table"),
+    "bfind.all_columns": ("Tüm sütunlar", "All columns"),
+    "bfind.column_tip": ("Aranacak sütun", "Column to search in"),
+    "bfind.confirm": (
+        "'{table}' tablosunda {rows} satırdaki {n} hücre değiştirilsin mi?\n"
+        "(Değişiklikleri Geri Al ile geri alınabilir.)",
+        "Replace in {n} cells of {rows} rows in '{table}'?\n"
+        "(Revert Changes can undo this.)"),
+    "bfind.confirm_filtered": (
+        "'{table}' tablosunun filtrelenmiş satırlarında, {rows} satırdaki {n} hücre "
+        "değiştirilsin mi?\n(Değişiklikleri Geri Al ile geri alınabilir.)",
+        "Replace in {n} cells of {rows} rows, among the filtered rows of '{table}'?\n"
+        "(Revert Changes can undo this.)"),
+    "bfind.done": ("{n} hücre değiştirildi (Yaz ile kalıcı olur)",
+                   "{n} cells changed (Write Changes makes them permanent)"),
+    "progress.search": ("Tabloda aranıyor…", "Searching the table…"),
     # F31 browse panes
     "browse.new_pane": ("Yeni panel", "New pane"),
     "browse.new_pane_tip": ("Başka bir tabloyu yan yana göster (Ctrl+Shift+B, en fazla 4)",

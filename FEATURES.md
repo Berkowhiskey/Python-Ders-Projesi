@@ -151,3 +151,7 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
 - [x] **F36** İçe / dışa aktarmada ilerleme çubuğu ve iptal
   - 0,4 saniyeden uzun süren CSV, JSON, SQL, Markdown ve HTML aktarmalarında yüzde çubuğu ve **İptal** düğmesi çıkar, pencere donmaz
   - İptal edilen içe aktarma tamamen geri alınır (önceden bekleyen değişiklikler korunur); iptal edilen dışa aktarma yarım dosya bırakmaz ve üzerine yazılacak eski dosyaya dokunmaz
+- [x] **F37** Veriyi Gözat'ta bul ve değiştir
+  - `Ctrl+F` / `Ctrl+H` veya **Bul / değiştir** butonu: tablonun **tüm** satırlarında arar (yalnızca yüklenenlerde değil); tek sütun veya tüm sütunlar, `F3` / `Shift+F3` ile gezinme, Türkçe harflerde büyük/küçük duyarsız
+  - *Değiştir* seçili hücreyi, *Tümünü değiştir* filtrelenmiş satırlardaki bütün eşleşmeleri değiştirir: önce kaç hücrenin değişeceğini sorar, hepsi birlikte yapılır, Geri Al ile geri alınabilir
+  - Sayı hücreleri sayı kalır; NULL, BLOB ve hesaplanan sütunlar atlanır

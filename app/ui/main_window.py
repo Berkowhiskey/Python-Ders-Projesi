@@ -203,6 +203,7 @@ class MainWindow(MenuMixin, FeaturesMixin, FormatActionsMixin, DatabaseActionsMi
             lambda value, editable, p=pane: self._on_pane_cell(p, value, editable))
         pane.cell_cleared.connect(lambda p=pane: self._on_pane_cleared(p))
         pane.fake_data_requested.connect(self.generate_test_data)
+        pane.rows_replaced.connect(self.reload_browse_panes)
         pane.status_message.connect(lambda m: self.statusBar().showMessage(m, 5000))
         pane.model.modelReset.connect(
             lambda p=pane: p is self.browse_tab and self.plot_dock.source_changed("browse"))

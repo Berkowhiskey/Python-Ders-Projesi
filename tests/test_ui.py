@@ -1074,3 +1074,58 @@ def test_cancel_button_stops_an_import(window, qapp, tmp_path, monkeypatch):
     window.import_csv(str(path))
     assert window.browse_tab.current_table() == "büyük"
     assert window.browse_tab.model.total_rows == 60_000
+
+
+def test_browse_find_and_replace(window, qapp):
+    from PySide6.QtTest import QTest
+
+    window.show()
+    window.browse_table("siparis_detaylari")
+    tab, bar = window.browse_tab, window.browse_tab.find_bar
+    tab.view.setFocus()
+    qapp.processEvents()
+    QTest.keyClick(tab.view, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    assert bar.isVisible() and not bar.replace_edit.isVisible()
+    # a match beyond the 1000 loaded rows is found and loaded
+    last = window.db.fetchone("SELECT siparis_id FROM siparis_detaylari "
+                              "ORDER BY rowid DESC LIMIT 1")[0]
+    bar.column_combo.setCurrentText("siparis_id")
+    bar.find_edit.setText(str(last))
+    QTest.keyClick(bar.find_edit, Qt.Key.Key_Return)
+    row = tab.view.currentIndex().row()
+    assert row >= 1000 and tab.model.value(row, 0) == last
+    bar.find_edit.setText("yok böyle bir şey")
+    assert not tab.find_next() and bar.message.text() == "Bulunamadı"
+
+    window.browse_table("musteriler")
+    model = tab.model
+    city = model.columns.index("sehir")
+    assert bar.column() is None  # the column belonged to the other table
+    total = window.db.fetchone("SELECT COUNT(*) FROM musteriler WHERE sehir = 'İzmir'")[0]
+    model.set_filters({"sehir": "izmir"})
+    tab.view.setCurrentIndex(model.index(0, 0))
+    bar.show_bar(replace=True)
+    bar.find_edit.setText("izmir")
+    bar.replace_edit.setText("Manisa")
+    tab.replace_current()  # goes to the first match
+    assert tab.view.currentIndex().column() == city and not window.db.in_transaction
+    tab.replace_current()  # replaces it; the row leaves the filter, the next one is selected
+    assert model.total_rows == total - 1
+    assert tab.view.currentIndex().row() == 0 and model.value(0, city) == "İzmir"
+    bar.replace_edit.setText("İzmirli")  # still matches: goes on instead of repeating
+    row = tab.view.currentIndex().row()
+    tab.replace_current()
+    assert tab.view.currentIndex().row() == row + 1 and model.value(row, city) == "İzmirli"
+    bar.replace_edit.setText("Manisa")
+    window.answers["question"] = QMessageBox.StandardButton.No
+    assert tab.replace_all() == 0 and model.total_rows == total - 1
+    window.answers["question"] = QMessageBox.StandardButton.Yes
+    assert tab.replace_all() == total - 1 and model.total_rows == 0
+    assert window.db.fetchone("SELECT COUNT(*) FROM musteriler WHERE sehir LIKE 'Manisa%'")[0] \
+        >= total
+    QTest.keyClick(bar.find_edit, Qt.Key.Key_Escape)
+    assert not bar.isVisible() and window.errors == []
+    window.browse_table("musteri_siparis_ozeti")  # views can be searched, not changed
+    bar.find_edit.setText("a")
+    assert bar.next_button.isEnabled() and not bar.replace_all_button.isEnabled()
+    window.revert_changes()
