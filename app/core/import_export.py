@@ -23,6 +23,9 @@ from app.core.utils import (
 CSV_ENCODINGS = ["utf-8", "utf-8-sig", "cp1254", "latin-1"]
 _INT = re.compile(r"[+-]?\d+")
 _REAL = re.compile(r"[+-]?(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?")
+# "0532…" and "+90…" look like numbers but are identifiers (phone, postal code…).
+_IDENTIFIER_LIKE = re.compile(r"\+\d.*|-?0\d.*")
+_MAX_INT = 2**63 - 1
 BATCH_SIZE = 1000
 
 ProgressCallback = Callable[[int], None]
@@ -93,8 +96,21 @@ def read_csv_preview(
     return _header_names(first, width, options.has_header), rows
 
 
+def _value_kind(value: str) -> str:
+    """INTEGER / REAL only if storing ``value`` as a number loses nothing."""
+    if _IDENTIFIER_LIKE.fullmatch(value):
+        return "TEXT"
+    if _INT.fullmatch(value):
+        return "INTEGER" if abs(int(value)) <= _MAX_INT else "TEXT"
+    return "REAL" if _REAL.fullmatch(value) else "TEXT"
+
+
 def infer_column_types(rows: Iterable[Sequence[str]], width: int) -> list[str]:
-    """Guess INTEGER / REAL / TEXT per column from sample values."""
+    """Guess INTEGER / REAL / TEXT per column.
+
+    Values with a leading zero or plus sign (phone numbers, postal codes) and integers
+    that do not fit into 64 bits make the column TEXT, so no digit is lost.
+    """
     kinds = ["INTEGER"] * width
     seen = [False] * width
     for row in rows:
@@ -103,11 +119,21 @@ def infer_column_types(rows: Iterable[Sequence[str]], width: int) -> list[str]:
             if value == "":
                 continue
             seen[i] = True
-            if kinds[i] == "INTEGER" and not _INT.fullmatch(value):
-                kinds[i] = "REAL" if _REAL.fullmatch(value) else "TEXT"
-            elif kinds[i] == "REAL" and not _REAL.fullmatch(value):
-                kinds[i] = "TEXT"
+            if kinds[i] == "TEXT":
+                continue
+            kind = _value_kind(value)
+            if kind != "INTEGER":
+                kinds[i] = kind
     return [k if s else "TEXT" for k, s in zip(kinds, seen, strict=True)]
+
+
+def _infer_file_types(path: str | Path, options: CsvOptions, width: int) -> list[str]:
+    """Column types from every row: a leading zero may first appear late in the file."""
+    with open(path, newline="", encoding=options.encoding) as handle:
+        reader = _reader(handle, options)
+        if options.has_header:
+            next(reader, None)
+        return infer_column_types(reader, width)
 
 
 def import_csv(
@@ -124,13 +150,13 @@ def import_csv(
 
     Runs inside a savepoint of the pending transaction (Revert undoes the import).
     """
-    names, sample = read_csv_preview(path, options, limit=500)
+    names, _sample = read_csv_preview(path, options, limit=500)
     if not names:
         return 0
     if column_names:
         names = list(column_names)
     if create_table:
-        types = list(column_types or infer_column_types(sample, len(names)))
+        types = list(column_types or _infer_file_types(path, options, len(names)))
         cols = ", ".join(f"{quote_identifier(n)} {t}" for n, t in zip(names, types, strict=True))
         target_cols = names
     else:

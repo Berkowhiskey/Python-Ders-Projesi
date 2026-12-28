@@ -48,6 +48,23 @@ def test_infer_column_types():
         ["INTEGER", "REAL", "TEXT", "TEXT"]
 
 
+def test_infer_types_keeps_identifiers_as_text():
+    rows = [["05321234567", "+905321234567", "0", "0.5", "-7", "99999999999999999999", "007.5"]]
+    assert ie.infer_column_types(rows, 7) == \
+        ["TEXT", "TEXT", "INTEGER", "REAL", "INTEGER", "TEXT", "TEXT"]
+
+
+def test_csv_import_keeps_leading_zeros(db, tmp_path):
+    path = tmp_path / "tel.csv"
+    # the first leading zero appears long after the preview rows
+    lines = [f"{i},{i}" for i in range(1, 1200)] + ["1200,05321234567"]
+    path.write_text("id,telefon\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    assert ie.import_csv(db, path, "t", CsvOptions()) == 1200
+    assert db.fetchone("SELECT telefon FROM t WHERE id = 1200") == ("05321234567",)
+    assert {c.name: c.type for c in schema.get_columns(db, "t")} == \
+        {"id": "INTEGER", "telefon": "TEXT"}
+
+
 def test_write_csv_blob_and_null(tmp_path):
     path = tmp_path / "o.csv"
     ie.write_csv(path, ["a", "b"], [(None, b"\x01\x02")], CsvOptions())
