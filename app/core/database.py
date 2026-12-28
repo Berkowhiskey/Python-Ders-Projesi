@@ -123,11 +123,14 @@ class DatabaseManager:
         return self._conn
 
     def open(self, path: str | Path, create: bool = False) -> None:
-        """Open an existing database file (or create one if ``create`` is True)."""
+        """Open an existing database file (or create one if ``create`` is True).
+
+        The new file is checked first: if it cannot be opened, the current database
+        stays open.
+        """
         target = Path(path)
         if not create and str(path) != ":memory:" and not target.exists():
             raise FileNotFoundError(f"Database file not found: {target}")
-        self.close()
         conn = sqlite3.connect(
             str(path), isolation_level=None, check_same_thread=False
         )
@@ -139,6 +142,7 @@ class DatabaseManager:
             raise
         conn.create_function(FOLD_FUNCTION, 1, _sql_fold, deterministic=True)
         conn.create_function(SORT_FUNCTION, 1, _sql_sort_key, deterministic=True)
+        self.close()
         with self._lock:
             self._conn = conn
             self._path = None if str(path) == ":memory:" else target.resolve()

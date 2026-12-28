@@ -125,3 +125,15 @@ def test_tools(people_db):
         people_db.vacuum()
     assert people_db.sqlite_version()
     people_db.interrupt()  # harmless when nothing runs
+
+
+def test_failed_open_keeps_the_current_database(people_db, tmp_path):
+    bad = tmp_path / "bad.db"
+    bad.write_bytes(b"this is not a database at all, definitely not" * 10)
+    path = people_db.path
+    with pytest.raises(sqlite3.DatabaseError):
+        people_db.open(bad)
+    with pytest.raises(FileNotFoundError):
+        people_db.open(tmp_path / "missing.db")
+    assert people_db.path == path
+    assert people_db.fetchone("SELECT COUNT(*) FROM people") == (4,)
