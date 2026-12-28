@@ -44,6 +44,18 @@ def test_sort_follows_turkish_alphabet(db):
     assert [r[1] for r in browse.fetch_page(db, q, 0, 50)[1]] == expected[::-1]
 
 
+def test_next_sort():
+    assert browse.next_sort([], "a") == [("a", "ASC")]
+    assert browse.next_sort([("a", "ASC")], "a") == [("a", "DESC")]
+    assert browse.next_sort([("a", "DESC")], "a") == [("a", "ASC")]
+    two = browse.next_sort([("a", "ASC")], "b", extend=True)
+    assert two == [("a", "ASC"), ("b", "ASC")]
+    two = browse.next_sort(two, "b", extend=True)
+    assert two == [("a", "ASC"), ("b", "DESC")]
+    assert browse.next_sort(two, "b", extend=True) == [("a", "ASC")]
+    assert browse.next_sort(two, "a") == [("a", "ASC")]  # a plain click starts over
+
+
 def test_sorted_pages_never_repeat_rows(db):
     db.execute("CREATE TABLE t (grp TEXT)")
     db.executemany("INSERT INTO t VALUES (?)", [("same",)] * 95)

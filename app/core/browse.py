@@ -116,6 +116,24 @@ def build_select(query: BrowseQuery) -> tuple[str, str, list[Any]]:
     return select, count, params
 
 
+def next_sort(sort: list[tuple[str, str]], column: str,
+              extend: bool = False) -> list[tuple[str, str]]:
+    """The sort after a click on a column title.
+
+    A plain click sorts by that column only and reverses the order the next time.
+    ``extend`` (Shift+click) keeps the other columns: the column is added as the last
+    key, then reversed, then removed again.
+    """
+    current = dict(sort).get(column)
+    if not extend:
+        return [(column, "DESC" if len(sort) == 1 and current == "ASC" else "ASC")]
+    if current is None:
+        return [*sort, (column, "ASC")]
+    if current == "ASC":
+        return [(c, "DESC" if c == column else o) for c, o in sort]
+    return [s for s in sort if s[0] != column]
+
+
 def _order_terms(query: BrowseQuery) -> list[str]:
     """ORDER BY terms; the row identity comes last so that paging never repeats a row."""
     terms, direction = [], "ASC"

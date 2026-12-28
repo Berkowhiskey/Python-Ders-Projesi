@@ -34,6 +34,7 @@ SHORTCUTS: list[tuple[str, str, str]] = [
     ("keys.general", "F1", "act.shortcuts"),
     ("keys.browse", "F5", "keys.refresh"),
     ("keys.browse", "Ctrl+C", "grid.copy"),
+    ("keys.browse", "keys.shift_click", "keys.sort_more"),
     ("keys.browse", "Ctrl+Return", "keys.apply_cell"),
     ("keys.sql", "F5 / Ctrl+Return / Ctrl+R", "sql.run_all"),
     ("keys.sql", "Shift+F5", "sql.run_current"),

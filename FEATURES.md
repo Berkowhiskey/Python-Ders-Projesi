@@ -135,3 +135,9 @@ Demo veritabanı: `python sample_data/create_sample_db.py` → `python main.py s
   - [README.md](README.md): tanıtım, **ekran görüntüleri** (`docs/screenshots/`), kurulum (Windows / macOS / Linux), kullanım (başlatma, temel iş akışı, ayarlar), testler, mimari, ekip
   - [DEMO.md](DEMO.md): sunum öncesi hazırlık + 5 dakikalık adım adım senaryo (süreleriyle), soru-cevap ve yedek plan
   - Bu dosya: tüm maddeler denetlendi; denetimde bulunan 3 hata düzeltildi (Windows'ta `Ctrl+Q` / `Ctrl+,` kısayolları, pragma seçeneklerinde büyük/küçük harf, koyu modlu Windows'ta açık tema)
+
+## Faz 4 — Sonradan eklenenler
+
+- [x] **F33** Birden çok sütuna göre sıralama
+  - *Veriyi Gözat*: başlığa tık tek sütuna göre sıralar; **Shift+tık** sütunu sıralamaya ekler, tekrar Shift+tık ters çevirir, üçüncüsü çıkarır
+  - Birden çok sütunda başlıklar sırayı gösterir (`sehir ▲1`, `ad ▼2`); metin sütunları Türk alfabesine göre sıralanır (c < ç < d)

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.core import schema
+from app.core import browse, schema
 from app.core.cond_format import FormatRule, rules_from_json, rules_to_json
 from app.core.database import DatabaseManager
 from app.ui import preferences
@@ -91,8 +91,9 @@ class BrowseTab(QWidget):
         self.header = FilterHeader(self.view)
         self.view.setHorizontalHeader(self.header)
         self.view.setModel(self.model)
-        self.view.setSortingEnabled(True)
-        self.view.horizontalHeader().setSortIndicatorShown(True)
+        self.header.sort_requested.connect(self._on_sort_requested)
+        self.header.sectionPressed.disconnect()  # a title click sorts, it selects no column
+        self.header.sectionEntered.disconnect()
         self.view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.view.verticalHeader().setDefaultSectionSize(24)
         self.view.selectionModel().currentChanged.connect(self._on_current_changed)
@@ -126,9 +127,10 @@ class BrowseTab(QWidget):
                 if obj.type in ("table", "view"):
                     names.append(obj.name)
                     self.table_combo.addItem(obj.name, obj.type)
+        if current in names:  # still blocked: a change signal would drop filters and sort
+            self.table_combo.setCurrentIndex(names.index(current))
         self.table_combo.blockSignals(False)
         if current in names:
-            self.table_combo.setCurrentIndex(names.index(current))
             self._show_table(current, keep_filters=True)
         elif names:
             self.table_combo.setCurrentIndex(0)
@@ -165,8 +167,7 @@ class BrowseTab(QWidget):
             for i, col in enumerate(self.model.columns):
                 if col in self.model.query.filters:
                     self.header.set_filter_text(i, self.model.query.filters[col])
-        else:
-            self.view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self._show_sort()
         self._fit_columns()
         self._update_buttons()
         self.cell_cleared.emit()
@@ -227,6 +228,30 @@ class BrowseTab(QWidget):
             )
         else:
             self.cell_cleared.emit()
+
+    # ------------------------------------------------------------------ sorting
+    def _on_sort_requested(self, section: int, extend: bool) -> None:
+        if self.model.query is None or section >= len(self.model.columns):
+            return
+        column = self.model.columns[section]
+        self.model.set_sort(browse.next_sort(self.model.query.sort, column, extend))
+        self._show_sort()
+
+    def _show_sort(self) -> None:
+        """One sorted column: Qt's arrow. Several: numbered arrows in the titles."""
+        sort = self.model.query.sort if self.model.query else []
+        section, order = -1, Qt.SortOrder.AscendingOrder
+        if len(sort) == 1:
+            section = self.model.columns.index(sort[0][0])
+            if sort[0][1] == "DESC":
+                order = Qt.SortOrder.DescendingOrder
+        self.header.setSortIndicatorShown(section >= 0)
+        self.header.setSortIndicator(section, order)
+        for column, _order in sort:  # make room for the arrow
+            index = self.model.columns.index(column)
+            needed = self.header.sectionSizeHint(index)
+            if self.view.columnWidth(index) < needed:
+                self.view.setColumnWidth(index, needed)
 
     # ------------------------------------------------------------------ filters
     def _on_filters_changed(self, filters: dict[int, str]) -> None:

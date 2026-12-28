@@ -929,3 +929,49 @@ def test_generated_columns_are_shown_in_place_and_read_only(window):
     assert not model.set_cell_value(0, 1, 5)
     assert model.setData(model.index(0, 0), "4")
     assert model.value(0, 1) == 8 and window.errors == []
+
+
+def test_shift_click_sorts_by_several_columns(window, qapp):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+
+    from app.ui.widgets.grid_copy import selection_data
+
+    window.show()
+    window.browse_table("musteriler")
+    tab = window.browse_tab
+    model, header = tab.model, tab.header
+    qapp.processEvents()
+
+    def click(column, modifier=Qt.KeyboardModifier.NoModifier):
+        x = header.sectionViewportPosition(model.columns.index(column)) + 12
+        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, modifier, QPoint(x, 6))
+
+    shift = Qt.KeyboardModifier.ShiftModifier
+    click("sehir")
+    assert model.query.sort == [("sehir", "ASC")] and header.isSortIndicatorShown()
+    click("sehir")
+    assert model.query.sort == [("sehir", "DESC")]
+    click("sehir")
+    click("id", shift)
+    click("id", shift)
+    assert model.query.sort == [("sehir", "ASC"), ("id", "DESC")]
+    horizontal = Qt.Orientation.Horizontal
+    city, key = model.columns.index("sehir"), model.columns.index("id")
+    assert model.headerData(city, horizontal) == "sehir ▲1"
+    assert model.headerData(key, horizontal) == "id ▼2"
+    pairs = [(model.value(r, city), model.value(r, key)) for r in range(model.rowCount())]
+    for (city_a, id_a), (city_b, id_b) in zip(pairs, pairs[1:], strict=False):
+        assert city_a != city_b or id_a > id_b
+    assert not tab.view.selectionModel().hasSelection()  # titles sort, they do not select
+    tab.view.selectAll()
+    assert selection_data(tab.view)[0] == model.columns  # copied names have no arrows
+    model.set_filters({"id": "<100"})
+    window.db.execute("CREATE TABLE yeni (a)")  # a schema refresh keeps the sort and filter
+    qapp.processEvents()
+    assert model.total_rows == 99
+    assert model.query.sort == [("sehir", "ASC"), ("id", "DESC")]
+    click("id", shift)
+    assert model.headerData(city, horizontal) == "sehir"
+    window.browse_table("urunler")
+    assert model.query.sort == [] and not header.isSortIndicatorShown()

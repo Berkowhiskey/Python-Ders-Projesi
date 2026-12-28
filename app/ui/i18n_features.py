@@ -276,6 +276,12 @@ FEATURE_STRINGS: dict[str, tuple[str, str]] = {
                             "{tables}"),
     "fake.done": ("{n} test satırı '{table}' tablosuna eklendi (Yaz ile kalıcı olur).",
                   "{n} test rows added to '{table}' (Write Changes makes them permanent)."),
+    # F33 sorting by several columns
+    "browse.sort_tip": ("Tık: bu sütuna göre sırala · Shift+tık: sıralamaya ekle",
+                        "Click: sort by this column · Shift+click: add it to the sort"),
+    "keys.shift_click": ("Shift + başlığa tık", "Shift + click a title"),
+    "keys.sort_more": ("Sütunu sıralamaya ekle / ters çevir / çıkar",
+                       "Add the column to the sort / reverse / remove"),
     # F31 browse panes
     "browse.new_pane": ("Yeni panel", "New pane"),
     "browse.new_pane_tip": ("Başka bir tabloyu yan yana göster (Ctrl+Shift+B, en fazla 4)",

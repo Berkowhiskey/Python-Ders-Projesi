@@ -12,6 +12,7 @@ from app.core import browse, schema
 from app.core.browse import ROWID_ALIAS, BrowseQuery
 from app.core.cond_format import FormatRule, first_match
 from app.core.database import DatabaseManager
+from app.ui.i18n import t
 from app.ui.models.cell_format import cell_role_data, is_blob, is_image, thumbnail
 
 DEFAULT_CHUNK = 1000
@@ -197,11 +198,25 @@ class SqliteTableModel(QAbstractTableModel):
 
     def headerData(self, section: int, orientation: Qt.Orientation,  # noqa: N802
                    role: int = Qt.ItemDataRole.DisplayRole) -> Any:
+        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.ToolTipRole:
+            return t("browse.sort_tip")
         if role != Qt.ItemDataRole.DisplayRole:
             return None
         if orientation == Qt.Orientation.Horizontal:
-            return self._columns[section] if section < len(self._columns) else None
+            if section >= len(self._columns):
+                return None
+            return self._columns[section] + self._sort_mark(self._columns[section])
         return str(section + 1)
+
+    def _sort_mark(self, column: str) -> str:
+        """' ▲1', ' ▼2'... when several columns are sorted (one column uses Qt's arrow)."""
+        sort = self._query.sort if self._query else []
+        if len(sort) < 2:
+            return ""
+        for number, (name, order) in enumerate(sort, start=1):
+            if name == column:
+                return f" {'▼' if order == 'DESC' else '▲'}{number}"
+        return ""
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlag:
         base = super().flags(index)
