@@ -266,7 +266,8 @@ class DatabaseActionsMixin:
 
     def export_sql(self) -> None:
         """File > Export > SQL dump."""
-        tables = schema.list_tables(self.db)
+        shadow = schema.shadow_tables(self.db)
+        tables = [name for name in schema.list_tables(self.db) if name not in shadow]
         dialog = ExportSqlDialog(tables, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return

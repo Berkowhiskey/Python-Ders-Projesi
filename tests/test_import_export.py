@@ -89,6 +89,33 @@ def test_sql_dump_roundtrip(sample_db, tmp_path, db):
     assert schema.list_tables(db) == []
 
 
+def test_sql_dump_with_full_text_search_tables(db, tmp_path):
+    db.execute("CREATE TABLE notlar (id INTEGER PRIMARY KEY, metin TEXT)")
+    db.execute("CREATE TABLE ara_config (a)")  # user table that only looks similar
+    db.execute("INSERT INTO notlar VALUES (7, 'merhaba dünya')")
+    db.execute("CREATE VIRTUAL TABLE belge USING fts5(baslik, govde)")
+    db.execute("INSERT INTO belge (rowid, baslik, govde) VALUES (42, 'ilk', 'sqlite arama')")
+    db.execute("CREATE VIRTUAL TABLE eski USING fts4(x)")
+    db.execute("INSERT INTO eski VALUES ('dört')")
+    db.execute("CREATE VIRTUAL TABLE dis USING fts5(metin, content='notlar', content_rowid='id')")
+    db.execute("INSERT INTO dis (rowid, metin) SELECT id, metin FROM notlar")
+    db.execute("CREATE VIRTUAL TABLE bos USING fts5(x, content='')")
+    db.execute("INSERT INTO bos (rowid, x) VALUES (1, 'kelime')")
+    db.execute("CREATE VIRTUAL TABLE alan USING rtree(id, x1, x2)")
+    db.execute("INSERT INTO alan VALUES (1, 0.5, 2.5)")
+    assert "belge_data" in schema.shadow_tables(db)
+    assert "ara_config" not in schema.shadow_tables(db)
+    before = set(schema.list_tables(db))
+    ie.export_sql_dump(db, tmp_path / "fts.sql")
+    db.rollback()
+    ie.import_sql_dump(db, tmp_path / "fts.sql")
+    assert set(schema.list_tables(db)) == before
+    assert db.fetchall("SELECT rowid FROM belge WHERE belge MATCH 'arama'") == [(42,)]
+    assert db.fetchall("SELECT x FROM eski WHERE eski MATCH 'dört'") == [("dört",)]
+    assert db.fetchall("SELECT rowid FROM dis WHERE dis MATCH 'merhaba'") == [(7,)]
+    assert db.fetchall("SELECT * FROM alan") == [(1, 0.5, 2.5)]
+
+
 def test_sql_dump_schema_only_selected(sample_db, tmp_path, db):
     path = tmp_path / "schema.sql"
     assert ie.export_sql_dump(sample_db, path, tables=["kategoriler", "urunler"],

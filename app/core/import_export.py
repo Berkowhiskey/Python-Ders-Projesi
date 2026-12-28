@@ -248,6 +248,17 @@ def export_table_csv(
 
 
 # ---------------------------------------------------------------------- SQL dump
+def _is_fts(sql: str | None) -> bool:
+    return schema.is_virtual(sql) and bool(re.search(r"\bUSING\s+fts[345]\b", sql or "",
+                                                     re.IGNORECASE))
+
+
+def _is_contentless_fts(sql: str | None) -> bool:
+    """FTS tables with ``content=''`` keep only the index: there is no text to export."""
+    return _is_fts(sql) and bool(re.search(r"""\bcontent\s*=\s*(''|"")""", sql or "",
+                                           re.IGNORECASE))
+
+
 def export_sql_dump(
     db: DatabaseManager,
     path: str | Path,
@@ -262,7 +273,8 @@ def export_sql_dump(
     exported tables are added when ``include_other_objects`` is True.
     """
     objects = schema.list_objects(db)
-    all_tables = [o for o in objects if o.type == "table"]
+    shadow = schema.shadow_tables(db)
+    all_tables = [o for o in objects if o.type == "table" and o.name not in shadow]
     selected = [o for o in all_tables if tables is None or o.name in tables]
     selected_names = {o.name for o in selected}
     inserts = 0
@@ -272,9 +284,11 @@ def export_sql_dump(
         for obj in selected:
             if include_schema and obj.sql:
                 out.write(f"{obj.sql};\n")
-            if include_data:
+            if include_data and not _is_contentless_fts(obj.sql):
                 columns = schema.get_writable_columns(db, obj.name)
                 col_list = ", ".join(quote_identifier(c) for c in columns)
+                if _is_fts(obj.sql):  # other tables may refer to FTS rows by rowid
+                    col_list = "rowid, " + col_list
                 head = f"INSERT INTO {quote_identifier(obj.name)} ({col_list}) VALUES ("
                 for row in db.iter_rows(f"SELECT {col_list} FROM {quote_identifier(obj.name)}"):
                     out.write(head + ",".join(sql_literal(v) for v in row) + ");\n")

@@ -80,6 +80,27 @@ def list_tables(db: DatabaseManager) -> list[str]:
     return _names(db, "table")
 
 
+def is_virtual(sql: str | None) -> bool:
+    """True for the CREATE statement of a virtual table (FTS, R-Tree, ...)."""
+    return bool(re.match(r"CREATE\s+VIRTUAL\s+TABLE\b", strip_comments(sql or "").strip(),
+                         re.IGNORECASE))
+
+
+def shadow_tables(db: DatabaseManager) -> set[str]:
+    """Internal tables behind virtual tables, such as ``docs_data`` of an FTS table.
+
+    SQLite creates and fills them itself, so they must not be created by hand.
+    """
+    virtual = [o.name for o in list_objects(db) if o.type == "table" and is_virtual(o.sql)]
+    if not virtual:
+        return set()
+    suffixes = ("data", "idx", "content", "docsize", "config",  # FTS5
+                "segments", "segdir", "stat",  # FTS3/4 (and content, docsize)
+                "node", "parent", "rowid")  # R-Tree
+    candidates = {f"{name}_{suffix}".lower() for name in virtual for suffix in suffixes}
+    return {name for name in list_tables(db) if name.lower() in candidates}
+
+
 def list_views(db: DatabaseManager) -> list[str]:
     """Names of views."""
     return _names(db, "view")
