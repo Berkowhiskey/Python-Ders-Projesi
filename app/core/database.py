@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.utils import (
+    fold_text,
     is_ddl_statement,
     is_transaction_statement,
     is_write_statement,
@@ -21,6 +22,7 @@ from app.core.utils import (
 
 SOURCE_APP = "app"
 SOURCE_USER = "user"
+FOLD_FUNCTION = "pydb_fold"  # SQL function registered on every connection
 
 
 class NoDatabaseError(RuntimeError):
@@ -35,6 +37,13 @@ class LogEntry:
     source: str  # SOURCE_APP or SOURCE_USER
     timestamp: datetime = field(default_factory=datetime.now)
     error: str | None = None
+
+
+def _sql_fold(value: Any) -> Any:
+    """SQL function: case-folded text, Turkish letters included (other types unchanged)."""
+    if isinstance(value, str):
+        return fold_text(value)
+    return None if isinstance(value, bytes) else value
 
 
 LogListener = Callable[[LogEntry], None]
@@ -121,6 +130,7 @@ class DatabaseManager:
         except sqlite3.DatabaseError:
             conn.close()
             raise
+        conn.create_function(FOLD_FUNCTION, 1, _sql_fold, deterministic=True)
         with self._lock:
             self._conn = conn
             self._path = None if str(path) == ":memory:" else target.resolve()

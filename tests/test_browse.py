@@ -22,11 +22,30 @@ from app.core.browse import BrowseQuery, parse_filter
         ("NULL", '"c" IS NULL', []),
         ("not null", '"c" IS NOT NULL', []),
         ("=''", "\"c\" = ''", []),
-        ("İstanbul", '"c" LIKE ?', ["%İstanbul%"]),
+        ("İstanbul", 'pydb_fold("c") LIKE ?', ["%istanbul%"]),
     ],
 )
 def test_parse_filter(expr, sql, params):
     assert parse_filter("c", expr) == (sql, params)
+
+
+def test_filter_ignores_case_of_turkish_letters(db):
+    db.execute("CREATE TABLE t (a)")
+    db.executemany("INSERT INTO t VALUES (?)",
+                   [("İstanbul",), ("IĞDIR",), ("Çorum",), ("corum",), (b"istanbul",),
+                    (None,), (12,)])
+    q = browse.make_browse_query(db, "t")
+
+    def matches(expr):
+        q.filters = {"a": expr}
+        return [r[1] for r in browse.fetch_page(db, q, 0, 10)[1]]
+
+    for text in ("istanbul", "İSTANBUL", "ISTANBUL", "ist%"):
+        assert matches(text) == ["İstanbul"], text
+    assert matches("ığdır") == ["IĞDIR"]
+    assert matches("ÇOR") == ["Çorum"]
+    assert matches("cor") == ["corum"]
+    assert matches("12") == [12]
 
 
 def test_filter_underscore_is_not_a_wildcard(db):

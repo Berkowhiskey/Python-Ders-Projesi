@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core import schema
-from app.core.database import DatabaseManager
-from app.core.utils import quote_identifier
+from app.core.database import FOLD_FUNCTION, DatabaseManager
+from app.core.utils import fold_text, quote_identifier
 
 ROWID_ALIAS = "_rowid_"
 _NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
@@ -65,7 +65,13 @@ def parse_filter(column: str, expression: str) -> tuple[str, list[Any]] | None:
 
 
 def _contains(col: str, text: str) -> tuple[str, list[Any]]:
-    """LIKE condition for plain filter text; only ``%`` acts as a wildcard."""
+    """LIKE condition for plain filter text; only ``%`` acts as a wildcard.
+
+    LIKE itself ignores case for ASCII letters only, so text with Turkish (or other
+    non-ASCII) letters or any kind of i is compared case-folded on both sides.
+    """
+    if not text.isascii() or "i" in text.lower():
+        col, text = f"{FOLD_FUNCTION}({col})", fold_text(text)
     pattern = text if "%" in text else f"%{text}%"
     escaped = pattern.replace("\\", "\\\\").replace("_", "\\_")
     escape = " ESCAPE '\\'" if escaped != pattern else ""
